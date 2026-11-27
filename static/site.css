@@ -30,6 +30,7 @@ nav a:hover { color: var(--text); }
 .hero { padding: 36px 0 18px; }
 .hero h1 { font-size: clamp(1.5rem, 4.4vw, 2.3rem); line-height: 1.2; margin: 0 0 10px; max-width: 720px; }
 .hero p { max-width: 720px; margin: 0 0 8px; }
+.trailer { display: block; width: 100%; max-width: 800px; height: auto; margin-top: 16px; border: 2px solid var(--line); box-shadow: 0 4px 0 #000; }
 
 .search input { width: 100%; padding: 12px 14px; font: inherit; color: var(--text); background: var(--panel); border: 2px solid var(--line2); }
 .search input:focus { border-color: var(--c2); outline: none; }

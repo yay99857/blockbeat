@@ -1,40 +1,40 @@
-# BlockBeat — mapas
+# BlockBeat — maps
 
-Catálogo de mapas do **BlockBeat**, mod de ritmo + mira em primeira pessoa para Minecraft (Fabric 1.21.1).
+Map catalog for **BlockBeat**, a first-person rhythm + aim mod for Minecraft (Fabric 1.21.1).
 
-**Site:** https://yay99857.github.io/blockbeat · **Jogar no navegador:** https://yay99857.github.io/blockbeat/demo/
+**Site:** https://yay99857.github.io/blockbeat · **Play in the browser:** https://yay99857.github.io/blockbeat/demo/
 
-No jogo, `/blockbeat browse` abre este catálogo e baixa os mapas. Em servidores, `/bbduel challenge <jogador> <mapa>`
-desafia alguém; se a pessoa não tiver a música, o mod baixa daqui antes do duelo começar.
+In-game, `/blockbeat browse` opens this catalog and downloads maps. On servers, `/bbduel challenge <player> <map>`
+challenges someone; if they don't have the song, the mod downloads it from here before the duel starts.
 
-## Enviar um mapa
+## Submitting a map
 
-1. Monte o `.bbmap` (formato em [`SPEC.md`](https://github.com/yay99857/blockbeat/blob/main/SPEC.md)):
-   - de um beatmap do osu! (`.osz` ou `.osu` + áudio), com o conversor do projeto:
-     `node scripts/osu2bbmap.js musica.osz --id meu-mapa --mapper SeuNick`
-   - ou no Minecraft, com `/blockbeat export <música>` (mapa gerado automaticamente).
-2. O arquivo precisa se chamar `<id>.bbmap`, com `id` em `[a-z0-9-]` (4 a 32 caracteres), e o `audio.sha256`
-   precisa bater com o áudio dentro do pacote. O build confere tudo isso.
-3. Abra um pull request adicionando o arquivo em `maps/`. Ao ser aceito, o site é republicado sozinho.
+1. Build the `.bbmap` (format in [`SPEC.md`](https://github.com/yay99857/blockbeat/blob/main/SPEC.md)):
+   - from an osu! beatmap (`.osz` or `.osu` + audio), with the project's converter:
+     `node scripts/osu2bbmap.js song.osz --id my-map --mapper YourNick`
+   - or in Minecraft, with `/blockbeat export <song>` (automatically generated map).
+2. The file must be named `<id>.bbmap`, with `id` in `[a-z0-9-]` (4 to 32 characters), and `audio.sha256`
+   must match the audio inside the package. The build checks all of this.
+3. Open a pull request adding the file to `maps/`. Once it is merged, the site is republished automatically.
 
-Se o mapa veio de um beatmap do osu! feito por outra pessoa, peça permissão e dê o crédito em `mapper`.
+If the map came from an osu! beatmap made by someone else, ask for permission and credit them in `mapper`.
 
-## Pedir remoção
+## Requesting removal
 
-Se você detém os direitos de uma música ou de um mapa publicado aqui e quer que ele seja retirado,
-[abra uma issue](https://github.com/yay99857/blockbeat/issues/new?title=Remo%C3%A7%C3%A3o%20de%20mapa)
-dizendo qual mapa (o `id`) e quem você representa.
+If you hold the rights to a song or to a map published here and want it taken down,
+[open an issue](https://github.com/yay99857/blockbeat/issues/new?title=Map%20removal)
+saying which map (the `id`) and whom you represent.
 
-## Desenvolvimento
+## Development
 
 ```
 npm ci
-npm run build                     # gera _site/
+npm run build                     # generates _site/
 python -m http.server -d _site    # http://localhost:8000
 ```
 
-`/blockbeat api http://localhost:8000` aponta o mod para o site local.
+`/blockbeat api http://localhost:8000` points the mod at the local site.
 
-## Licença
+## License
 
-Código (scripts e páginas): MIT, © 2026 yay1147. Os mapas pertencem a quem os fez; as músicas, aos seus detentores.
+Code (scripts and pages): MIT, © 2026 yay1147. Maps belong to their creators; songs, to their rights holders.

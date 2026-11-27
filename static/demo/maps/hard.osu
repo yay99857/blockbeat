@@ -25,7 +25,7 @@ TitleUnicode:Run Away With Me
 Artist:Unknown
 ArtistUnicode:Unknown
 Creator:Mapperatorinator
-Version:Difícil (IA)
+Version:Hard (AI)
 Source:
 Tags:model=OliBomby/Mapperatorinator-v30 difficulty=5.5 hitsounded=False seed=7 in_context=[TIMING] temperature=0.9 top_p=0.9 generate_positions=False
 

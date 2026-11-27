@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="pt-BR">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -78,29 +78,29 @@
 <div id="menu" class="overlay">
   <div class="panel">
     <h1>BLOCKBEAT</h1>
-    <p class="sub">demo · ritmo + mira em primeira pessoa</p>
-    <div class="status" id="status">Carregando música…</div>
-    <div id="drop" class="drop">Arraste um <b>.osz</b> aqui ou <u>clique pra escolher</u><br><small>(também aceita .osu + áudio, ou só um áudio)</small>
+    <p class="sub">demo · first-person rhythm + aim</p>
+    <div class="status" id="status">Loading song…</div>
+    <div id="drop" class="drop">Drag an <b>.osz</b> here or <u>click to choose</u><br><small>(also accepts .osu + audio, or just an audio file)</small>
       <input type="file" id="file" accept=".osz,.osu,.mp3,.ogg,.wav,audio/*" multiple hidden></div>
     <div class="row" id="diffs"></div>
-    <div class="row"><label>Sensibilidade</label><input type="range" id="sens" min="0.5" max="4" step="0.1" value="1.6"><span id="sensV">1.6</span></div>
+    <div class="row"><label>Sensitivity</label><input type="range" id="sens" min="0.5" max="4" step="0.1" value="1.6"><span id="sensV">1.6</span></div>
     <div class="row"><label>Offset (ms)</label><input type="range" id="offset" min="-150" max="150" step="5" value="0"><span id="offV">0</span></div>
     <div class="row"><label>Hitsound</label><input type="range" id="hsvol" min="0" max="1" step="0.05" value="0.6"><span id="hsV">60%</span></div>
-    <button class="btn big" id="play" disabled>JOGAR</button>
-    <div class="row"><button class="btn" id="auto" disabled>Assistir autoplay</button></div>
+    <button class="btn big" id="play" disabled>PLAY</button>
+    <div class="row"><button class="btn" id="auto" disabled>Watch autoplay</button></div>
     <div class="help">
-      Mire com o mouse e clique (<kbd>LMB</kbd>/<kbd>RMB</kbd> ou <kbd>Z</kbd>/<kbd>X</kbd>) quando o quadrado encolher até o bloco.<br>
-      <kbd>Esc</kbd> pausa · <kbd>R</kbd> reinicia
+      Aim with the mouse and click (<kbd>LMB</kbd>/<kbd>RMB</kbd> or <kbd>Z</kbd>/<kbd>X</kbd>) when the square shrinks onto the block.<br>
+      <kbd>Esc</kbd> pause · <kbd>R</kbd> restart
     </div>
   </div>
 </div>
 
 <div id="pause" class="overlay hidden">
   <div class="panel">
-    <h2>PAUSADO</h2>
-    <button class="btn big" id="resume">Continuar</button>
+    <h2>PAUSED</h2>
+    <button class="btn big" id="resume">Resume</button>
     <div class="row" style="margin-top:16px">
-      <button class="btn" id="restartP">Reiniciar</button>
+      <button class="btn" id="restartP">Restart</button>
       <button class="btn" id="menuP">Menu</button>
     </div>
     <div class="status" id="pauseMsg" style="color:#ffd23f"></div>
@@ -109,11 +109,11 @@
 
 <div id="results" class="overlay hidden">
   <div class="panel">
-    <h2>RESULTADO</h2>
+    <h2>RESULTS</h2>
     <div id="rank">S</div>
     <div class="stats" id="stats"></div>
     <div class="row">
-      <button class="btn" id="restartR">Jogar de novo</button>
+      <button class="btn" id="restartR">Play again</button>
       <button class="btn" id="menuR">Menu</button>
     </div>
   </div>
@@ -469,9 +469,9 @@ function buildChart(osu){
 
 // ------------------------------------------------------------------ fallback: auto-map from onsets (only when there is no .osu)
 const GEN={
-  easy:  {name:'Fácil',  minGap:.55, ar:5,   od:3, spacing:150, combo:6,  cs:3.5},
+  easy:  {name:'Easy',   minGap:.55, ar:5,   od:3, spacing:150, combo:6,  cs:3.5},
   normal:{name:'Normal', minGap:.34, ar:7,   od:5, spacing:210, combo:8,  cs:4},
-  hard:  {name:'Difícil',minGap:.24, ar:8.5, od:7, spacing:270, combo:10, cs:4.2},
+  hard:  {name:'Hard',   minGap:.24, ar:8.5, od:7, spacing:270, combo:10, cs:4.2},
 };
 function detectOnsets(buf,minGap){
   const sr=buf.sampleRate, a=buf.getChannelData(0), b=buf.numberOfChannels>1?buf.getChannelData(1):a;
@@ -525,13 +525,13 @@ async function loadFromFiles(files){
   const lc=n=>n.toLowerCase().replace(/\\/g,'/');
   const find=fn=>{ if(!fn) return null; const f=lc(fn); return names.find(n=>lc(n)===f)||names.find(n=>lc(n).endsWith('/'+f)); };
   let maps=names.filter(n=>lc(n).endsWith('.osu')).map(n=>parseOsu(strFromU8(files[n])));
-  if(!maps.length) throw new Error('nenhum .osu encontrado');
+  if(!maps.length) throw new Error('no .osu found');
   const std=maps.filter(m=>(m.general.Mode??'0').trim()==='0');
   const other=maps.length-std.length;
   if(std.length) maps=std;
   const aName=find(maps[0].general.AudioFilename)||names.find(n=>/\.(mp3|ogg|wav|m4a|flac)$/i.test(n));
-  if(!aName) throw new Error(`áudio "${maps[0].general.AudioFilename||'?'}" não está no pacote`);
-  setBusy('Decodificando áudio…');
+  if(!aName) throw new Error(`audio "${maps[0].general.AudioFilename||'?'}" is not in the package`);
+  setBusy('Decoding audio…');
   songBuf=await decode(files[aName]);
   // easiest → hardest (object count, then AR, as a stand-in for star rating)
   const ar=m=>parseFloat(m.diff.ApproachRate??m.diff.OverallDifficulty)||5;
@@ -541,13 +541,13 @@ async function loadFromFiles(files){
   const bgName=find(maps[0].bg);
   if(bgName&&/\.(jpe?g|png|webp|gif)$/i.test(bgName)) bgURL=URL.createObjectURL(new Blob([files[bgName]]));
   SET={
-    title:m0.TitleUnicode||m0.Title||'Sem título', artist:m0.ArtistUnicode||m0.Artist||'', creator:m0.Creator||'',
-    diffs:maps.map(m=>({name:m.meta.Version||'?', osu:()=>m})), note:other&&std.length?`${other} dif. de outro modo ignorada(s)`:'',
+    title:m0.TitleUnicode||m0.Title||'Untitled', artist:m0.ArtistUnicode||m0.Artist||'', creator:m0.Creator||'',
+    diffs:maps.map(m=>({name:m.meta.Version||'?', osu:()=>m})), note:other&&std.length?`${other} diff(s) from another mode ignored`:'',
   };
   applySet(maps.length>2?1:0);
 }
 function loadGenerated(title){
-  SET={title,artist:'',creator:'auto (onsets)',diffs:Object.keys(GEN).map(k=>({name:GEN[k].name,osu:()=>generatedOsu(songBuf,k)})),note:'mapa automático — arraste um .osz pra um mapa de verdade'};
+  SET={title,artist:'',creator:'auto (onsets)',diffs:Object.keys(GEN).map(k=>({name:GEN[k].name,osu:()=>generatedOsu(songBuf,k)})),note:'automatic map — drag in an .osz for a real map'};
   if(bgURL){URL.revokeObjectURL(bgURL);bgURL=null;}
   applySet(1);
 }
@@ -565,10 +565,10 @@ function selectDiff(i){
   [...$('diffs').children].forEach((b,k)=>b.classList.toggle('sel',k===diffIdx));
   CHART=buildChart(SET.diffs[diffIdx].osu());
   const by=SET.artist?`${SET.artist} - `:'';
-  const sp=CHART.spinners?` · ${CHART.spinners} spinner(s) ignorado(s)`:'';
+  const sp=CHART.spinners?` · ${CHART.spinners} spinner(s) ignored`:'';
   $('status').style.color='#7dff5c';
   $('status').innerHTML=`${by}${SET.title}${SET.creator?` <span style="color:#aaa">(${SET.creator})</span>`:''}<br>`+
-    `<span style="color:#ccc">${fmtTime(songBuf.duration)} · ${CHART.notes.length} notas (${CHART.sliders} sliders) · AR ${CHART.AR} · OD ${CHART.OD} · CS ${CHART.CS}${sp}</span>`+
+    `<span style="color:#ccc">${fmtTime(songBuf.duration)} · ${CHART.notes.length} notes (${CHART.sliders} sliders) · AR ${CHART.AR} · OD ${CHART.OD} · CS ${CHART.CS}${sp}</span>`+
     (SET.note?`<br><span style="color:#aaa">${SET.note}</span>`:'');
   $('play').disabled=$('auto').disabled=!CHART.notes.length;
 }
@@ -579,21 +579,21 @@ async function handleFiles(list){
   try{
     const osz=fl.find(f=>/\.(osz|zip)$/i.test(f.name));
     if(osz){
-      setBusy(`Abrindo ${osz.name}…`);
+      setBusy(`Opening ${osz.name}…`);
       await loadFromFiles(unzipSync(new Uint8Array(await osz.arrayBuffer())));
     } else if(fl.some(f=>/\.osu$/i.test(f.name))){
-      setBusy('Lendo .osu…');
+      setBusy('Reading .osu…');
       const files={}; for(const f of fl) files[f.name]=new Uint8Array(await f.arrayBuffer());
       await loadFromFiles(files);
     } else {
-      const a=fl[0]; setBusy(`Analisando ${a.name}…`);
+      const a=fl[0]; setBusy(`Analyzing ${a.name}…`);
       songBuf=await decode(new Uint8Array(await a.arrayBuffer()));
       loadGenerated(a.name.replace(/\.[^.]+$/,''));
     }
-  }catch(err){ console.error(err); setError('Não consegui abrir: '+(err.message||err)); }
+  }catch(err){ console.error(err); setError('Could not open: '+(err.message||err)); }
 }
 async function loadDefault(){
-  setBusy('Carregando música…');
+  setBusy('Loading song…');
   try{ // maps/index.json = {"audio":"../song.mp3","maps":["x.osu",...]} → real beatmaps for the demo song
     const r=await fetch('maps/index.json');
     if(r.ok){
@@ -604,8 +604,8 @@ async function loadDefault(){
       await loadFromFiles(files); return;
     }
   }catch(e){ console.warn('maps/index.json:',e); }
-  const r=await fetch('song.mp3'); if(!r.ok) throw new Error('song.mp3 não encontrado');
-  setBusy('Analisando música…');
+  const r=await fetch('song.mp3'); if(!r.ok) throw new Error('song.mp3 not found');
+  setBusy('Analyzing song…');
   songBuf=await decode(new Uint8Array(await r.arrayBuffer()));
   loadGenerated('run-away-with-me');
 }
@@ -671,7 +671,7 @@ function show(which){
 // raw mouse input: avoids OS acceleration and Chrome's pointer-lock jump bug on Windows
 let rawInput=true;
 function lockPointer(){
-  const fail=()=>{ $('pauseMsg').textContent='Aguarde um instante e clique de novo.'; };
+  const fail=()=>{ $('pauseMsg').textContent='Wait a moment and click again.'; };
   let p;
   try{ p=canvas.requestPointerLock(rawInput?{unadjustedMovement:true}:undefined); }catch{ p=null; }
   if(p&&p.catch) p.catch(err=>{
@@ -927,7 +927,7 @@ function finish(){
   const rank = acc===1&&!breaks?'SS': acc>.95&&!counts.miss?'S': acc>.9?'A': acc>.8?'B': acc>.7?'C':'D';
   $('rank').textContent=rank;
   $('rank').style.color={SS:'#fff6a8',S:'#ffd23f',A:'#8cff5c',B:'#3fc8ff',C:'#ff9ef0',D:'#ff4d4d'}[rank];
-  $('stats').innerHTML=`<span>Score</span><b>${score.toLocaleString('pt-BR')}</b><span>Precisão</span><b>${(acc*100).toFixed(2)}%</b><span>Max combo</span><b>${maxCombo}x</b>
+  $('stats').innerHTML=`<span>Score</span><b>${score.toLocaleString('en-US')}</b><span>Accuracy</span><b>${(acc*100).toFixed(2)}%</b><span>Max combo</span><b>${maxCombo}x</b>
     <span style="color:#7fdcff">300</span><b>${counts[300]}</b><span style="color:#8cff5c">100</span><b>${counts[100]}</b><span style="color:#ffd23f">50</span><b>${counts[50]}</b><span style="color:#ff4d4d">Miss</span><b>${counts.miss}</b><span style="color:#ff9ef0">Slider break</span><b>${breaks}</b>`;
   show('results');
 }
@@ -1081,7 +1081,7 @@ addEventListener('resize',()=>{renderer.setSize(innerWidth,innerHeight);camera.a
 
 loadDefault().catch(err=>{
   console.error(err);
-  setError('Não consegui carregar song.mp3 — arraste um .osz ou um áudio.');
+  setError('Could not load song.mp3 — drag in an .osz or an audio file.');
 });
 </script>
 </body>

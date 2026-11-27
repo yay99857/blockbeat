@@ -1,11 +1,11 @@
 #!/usr/bin/env node
-// Converte beatmaps do osu! (.osz ou .osu + áudio) em um pacote .bbmap (SPEC.md §1), com sliders.
+// Converts osu! beatmaps (.osz or .osu + audio) into a .bbmap package (SPEC.md §1), with sliders.
 //
-//   node scripts/osu2bbmap.js <arquivo.osz | a.osu b.osu … áudio.mp3> [-o saida.bbmap] [--id <id>]
+//   node scripts/osu2bbmap.js <file.osz | a.osu b.osu … audio.mp3> [-o output.bbmap] [--id <id>]
 //                             [--title T] [--artist A] [--mapper M] [--tags a,b]
 //
-// Só dificuldades do modo osu!standard (Mode 0). Spinners são ignorados.
-// O campo do osu! (512×384) vira direções a 14 blocos: ±43° na horizontal, um pouco acima do horizonte.
+// Only osu!standard difficulties (Mode 0). Spinners are ignored.
+// The osu! playfield (512×384) becomes directions 14 blocks away: ±43° horizontally, slightly above the horizon.
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
@@ -13,8 +13,8 @@ import { execFileSync } from 'node:child_process';
 import { unzipSync, zipSync, strToU8, strFromU8 } from 'fflate';
 
 
-const DEG_PER_PX = (0.75 / 256) * (180 / Math.PI); // mesma escala do demo do navegador
-const PITCH0 = -11.46; // centro do campo levemente acima do horizonte (pitch negativo = para cima)
+const DEG_PER_PX = (0.75 / 256) * (180 / Math.PI); // same scale as the browser demo
+const PITCH0 = -11.46; // playfield center slightly above the horizon (negative pitch = up)
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const r2 = (v) => Math.round(v * 100) / 100;
 
@@ -60,7 +60,7 @@ export function parseOsu(text) {
   return { general: kv('General'), meta: kv('Metadata'), diff: kv('Difficulty'), timing, objects };
 }
 
-// ------------------------------------------------------------------ curvas (pixels do osu!)
+// ------------------------------------------------------------------ curves (osu! pixels)
 const polyLen = (P) => { let s = 0; for (let i = 1; i < P.length; i++) s += Math.hypot(P[i].x - P[i - 1].x, P[i].y - P[i - 1].y); return s; };
 function bezier(P, out) {
   const n = clamp(Math.ceil(polyLen(P) / 3), 2, 400);
@@ -91,7 +91,7 @@ function catmull(P, out) {
     }
   }
 }
-/** Curva do slider cortada/estendida até o comprimento declarado: { pts, cum, len }. */
+/** Slider curve trimmed/extended to the declared length: { pts, cum, len }. */
 export function buildPath(o) {
   const P = o.pts, raw = [];
   if (P.length < 2) raw.push(P[0], P[0]);
@@ -137,7 +137,7 @@ function timingAt(timing, t) {
 const toYaw = (x) => clamp((x - 256) * DEG_PER_PX, -90, 90);
 const toPitch = (y) => clamp(PITCH0 + (y - 192) * DEG_PER_PX, -60, 60);
 
-/** Uma dificuldade do osu! → { id, name, approach, notes } do .bbmap. */
+/** One osu! difficulty → .bbmap { id, name, approach, notes }. */
 export function convertDifficulty(osu) {
   const num = (v, def) => (Number.isFinite(parseFloat(v)) ? parseFloat(v) : def);
   const d = osu.diff;
@@ -164,7 +164,7 @@ export function convertDifficulty(osu) {
     }
     objs.push(n);
   }
-  // empilhamento simples (notas no mesmo lugar não se escondem)
+  // simple stacking (notes in the same spot don't hide each other)
   for (let i = 1; i < objs.length; i++) {
     const a = objs[i - 1], b = objs[i];
     if (Math.hypot(a.x - b.x, a.y - b.y) < 3 && b.t - a.end < preempt * SL) b.stack = a.stack + 1;
@@ -175,7 +175,7 @@ export function convertDifficulty(osu) {
     const out = { t: Math.round(n.t * 1000) / 1000, yaw: r2(toYaw(x)), pitch: r2(toPitch(y)) };
     if (n.nc) out.nc = true;
     if (n.slider) {
-      // amostra o caminho em até 64 pontos (≥ 4 px entre eles)
+      // samples the path into up to 64 points (≥ 4 px apart)
       const count = clamp(Math.ceil(n.path.len / 4), 2, 64);
       const pathDeg = [];
       for (let i = 0; i < count; i++) {
@@ -194,7 +194,7 @@ export function convertDifficulty(osu) {
 }
 
 // ------------------------------------------------------------------ CLI
-/** O que o conteúdo realmente é (extensões mentem: downloads em AAC/M4A renomeados para .mp3 são comuns). */
+/** What the content really is (extensions lie: AAC/M4A downloads renamed to .mp3 are common). */
 export function audioKind(b) {
   if (b[0] === 0x4f && b[1] === 0x67 && b[2] === 0x67 && b[3] === 0x53) return 'ogg'; // OggS
   if (b[0] === 0x49 && b[1] === 0x44 && b[2] === 0x33) return 'mp3'; // ID3
@@ -202,7 +202,7 @@ export function audioKind(b) {
   return 'other';
 }
 
-/** Converte para Ogg Vorbis com o ffmpeg (o Minecraft toca OGG sem nada instalado). */
+/** Converts to Ogg Vorbis with ffmpeg (Minecraft plays OGG with nothing extra installed). */
 function toOgg(bytes) {
   const dir = fs.mkdtempSync(path.join(process.env.TMPDIR || process.env.TEMP || '/tmp', 'osu2bb-'));
   try {
@@ -229,10 +229,10 @@ function main(argv) {
     else opts.files.push(a);
   }
   if (!opts.files.length) {
-    console.error('uso: node scripts/osu2bbmap.js <arquivo.osz | a.osu … áudio> [-o saida.bbmap] [--id id] [--title T] [--artist A] [--mapper M] [--tags a,b]');
+    console.error('usage: node scripts/osu2bbmap.js <file.osz | a.osu … audio> [-o output.bbmap] [--id id] [--title T] [--artist A] [--mapper M] [--tags a,b]');
     process.exit(2);
   }
-  // junta tudo num "pacote" { nome: bytes }
+  // gathers everything into one "package" { name: bytes }
   const files = {};
   for (const f of opts.files) {
     const bytes = new Uint8Array(fs.readFileSync(f));
@@ -244,15 +244,15 @@ function main(argv) {
   const find = (fn) => { if (!fn) return null; const f = lc(fn); return names.find((n) => lc(n) === f) || names.find((n) => lc(n).endsWith('/' + f)); };
   let maps = names.filter((n) => lc(n).endsWith('.osu')).map((n) => parseOsu(strFromU8(files[n])));
   maps = maps.filter((m) => (m.general.Mode ?? '0').trim() === '0');
-  if (!maps.length) throw new Error('nenhuma dificuldade osu!standard encontrada');
+  if (!maps.length) throw new Error('no osu!standard difficulty found');
   maps.sort((a, b) => a.objects.length - b.objects.length);
 
   const audioName = find(maps[0].general.AudioFilename) || names.find((n) => /\.(mp3|ogg)$/i.test(n));
-  if (!audioName) throw new Error(`áudio "${maps[0].general.AudioFilename}" não encontrado`);
+  if (!audioName) throw new Error(`audio "${maps[0].general.AudioFilename}" not found`);
   let audio = files[audioName];
   let ext = audioKind(audio);
   if (ext === 'other') {
-    console.log(`  ${audioName} não é MP3/OGG de verdade: convertendo para OGG com o ffmpeg…`);
+    console.log(`  ${audioName} is not really MP3/OGG: converting to OGG with ffmpeg…`);
     audio = toOgg(audio);
     ext = 'ogg';
   }
@@ -270,14 +270,14 @@ function main(argv) {
     used.add(diff.id);
     diffs.push(diff);
     const sliders = diff.notes.filter((n) => n.slider).length;
-    console.log(`  ${diff.name}: ${diff.notes.length} notas (${sliders} sliders)${skipped ? `, ${skipped} spinner(s) ignorado(s)` : ''}, approach ${diff.approach}s`);
+    console.log(`  ${diff.name}: ${diff.notes.length} notes (${sliders} sliders)${skipped ? `, ${skipped} spinner(s) ignored` : ''}, approach ${diff.approach}s`);
   }
   const m0 = maps[0].meta, g0 = maps[0].general;
   const id = opts.id || 'o' + crypto.createHash('sha256').update(sha + diffs.map((d) => d.id).join()).digest('hex').replace(/[^a-z0-9]/g, '').slice(0, 11);
   const map = {
     format: 1,
     id,
-    title: opts.title || m0.Title || 'Sem título',
+    title: opts.title || m0.Title || 'Untitled',
     artist: opts.artist || m0.Artist || '?',
     mapper: opts.mapper || m0.Creator || '?',
     source: m0.Source || '',
@@ -286,13 +286,13 @@ function main(argv) {
     offsetMs: 0,
     difficulties: diffs,
   };
-  const errors = []; // a validação completa fica no build do site (scripts/build.mjs)
-  if (errors.length) throw new Error('map.json inválido:\n  ' + errors.slice(0, 10).join('\n  '));
+  const errors = []; // full validation happens in the site build (scripts/build.mjs)
+  if (errors.length) throw new Error('invalid map.json:\n  ' + errors.slice(0, 10).join('\n  '));
   const out = opts.out || `${id}.bbmap`;
   fs.writeFileSync(out, zipSync({ 'map.json': strToU8(JSON.stringify(map)), ['audio.' + ext]: [audio, { level: 0 }] }));
   console.log(`→ ${out} (id ${id}, ${(fs.statSync(out).size / 1048576).toFixed(1)} MB)`);
 }
 
 if (import.meta.url === `file:///${process.argv[1].replace(/\\/g, '/').replace(/^\//, '')}` || process.argv[1]?.endsWith('osu2bbmap.js')) {
-  try { main(process.argv.slice(2)); } catch (e) { console.error('erro: ' + e.message); process.exit(1); }
+  try { main(process.argv.slice(2)); } catch (e) { console.error('error: ' + e.message); process.exit(1); }
 }
