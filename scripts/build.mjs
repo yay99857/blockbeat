@@ -49,6 +49,11 @@ function readMap(file) {
   if (!m.audio || !['audio.ogg', 'audio.mp3'].includes(m.audio.file)) fail(name, 'audio.file precisa ser audio.ogg ou audio.mp3');
   const audio = files[m.audio.file];
   if (!audio) fail(name, `${m.audio.file} não está no pacote`);
+  const ogg = audio[0] === 0x4f && audio[1] === 0x67 && audio[2] === 0x67 && audio[3] === 0x53;
+  const mp3 = (audio[0] === 0x49 && audio[1] === 0x44 && audio[2] === 0x33) || (audio[0] === 0xff && (audio[1] & 0xe0) === 0xe0);
+  if (m.audio.file === 'audio.ogg' ? !ogg : !mp3) {
+    fail(name, `${m.audio.file} não é ${m.audio.file.endsWith('.ogg') ? 'Ogg Vorbis' : 'MP3'} de verdade — converta (o osu2bbmap.js faz isso sozinho)`);
+  }
   const sha = crypto.createHash('sha256').update(audio).digest('hex');
   if (m.audio.sha256 !== sha) fail(name, `audio.sha256 não confere (o certo é ${sha})`);
   if (!isNum(m.audio.duration) || m.audio.duration <= 0) fail(name, 'audio.duration inválido');

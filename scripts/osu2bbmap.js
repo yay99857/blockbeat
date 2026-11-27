@@ -194,6 +194,27 @@ export function convertDifficulty(osu) {
 }
 
 // ------------------------------------------------------------------ CLI
+/** O que o conteúdo realmente é (extensões mentem: downloads em AAC/M4A renomeados para .mp3 são comuns). */
+export function audioKind(b) {
+  if (b[0] === 0x4f && b[1] === 0x67 && b[2] === 0x67 && b[3] === 0x53) return 'ogg'; // OggS
+  if (b[0] === 0x49 && b[1] === 0x44 && b[2] === 0x33) return 'mp3'; // ID3
+  if (b[0] === 0xff && (b[1] & 0xe0) === 0xe0) return 'mp3'; // frame sync
+  return 'other';
+}
+
+/** Converte para Ogg Vorbis com o ffmpeg (o Minecraft toca OGG sem nada instalado). */
+function toOgg(bytes) {
+  const dir = fs.mkdtempSync(path.join(process.env.TMPDIR || process.env.TEMP || '/tmp', 'osu2bb-'));
+  try {
+    const src = path.join(dir, 'in.bin'), dst = path.join(dir, 'out.ogg');
+    fs.writeFileSync(src, bytes);
+    execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', src, '-vn', '-c:a', 'libvorbis', '-q:a', '6', dst], { stdio: ['ignore', 'ignore', 'inherit'] });
+    return new Uint8Array(fs.readFileSync(dst));
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+}
+
 function audioDuration(file) {
   const out = execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', file], { encoding: 'utf8' });
   return Math.round(parseFloat(out) * 1000) / 1000;
@@ -228,8 +249,13 @@ function main(argv) {
 
   const audioName = find(maps[0].general.AudioFilename) || names.find((n) => /\.(mp3|ogg)$/i.test(n));
   if (!audioName) throw new Error(`áudio "${maps[0].general.AudioFilename}" não encontrado`);
-  const ext = audioName.toLowerCase().endsWith('.ogg') ? 'ogg' : 'mp3';
-  const audio = files[audioName];
+  let audio = files[audioName];
+  let ext = audioKind(audio);
+  if (ext === 'other') {
+    console.log(`  ${audioName} não é MP3/OGG de verdade: convertendo para OGG com o ffmpeg…`);
+    audio = toOgg(audio);
+    ext = 'ogg';
+  }
   const tmp = path.join(fs.mkdtempSync(path.join(process.env.TMPDIR || process.env.TEMP || '/tmp', 'osu2bb-')), 'audio.' + ext);
   fs.writeFileSync(tmp, audio);
   const duration = audioDuration(tmp);
