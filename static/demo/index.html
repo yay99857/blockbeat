@@ -1,0 +1,1088 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>BlockBeat Demo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap" rel="stylesheet">
+<style>
+  :root { --ui:#c6c6c6; --ui-dark:#555; --ui-light:#fff; --text:#fff; }
+  * { box-sizing:border-box; }
+  html,body { margin:0; height:100%; overflow:hidden; background:#000; color:var(--text); font-family:'VT323',monospace; }
+  canvas#c { display:block; width:100vw; height:100vh; image-rendering:pixelated; }
+  .hidden { display:none !important; }
+
+  /* HUD */
+  #hud { position:fixed; inset:0; pointer-events:none; text-shadow:3px 3px 0 #3f3f3f; }
+  #score { position:absolute; top:14px; right:20px; font-size:46px; letter-spacing:2px; }
+  #acc { position:absolute; top:62px; right:20px; font-size:30px; opacity:.9; }
+  #combo { position:absolute; bottom:18px; left:22px; font-size:64px; transform-origin:left bottom; }
+  #progress { position:absolute; top:0; left:0; height:6px; background:#7dff5c; width:0; box-shadow:0 2px 0 #2b6b1f; }
+  #crosshair { position:absolute; left:50%; top:50%; width:22px; height:22px; transform:translate(-50%,-50%); mix-blend-mode:difference; }
+  #crosshair::before, #crosshair::after { content:''; position:absolute; background:#fff; }
+  #crosshair::before { left:9px; top:0; width:4px; height:22px; }
+  #crosshair::after { top:9px; left:0; width:22px; height:4px; }
+  #crosshair.hot { filter:drop-shadow(0 0 0 #fff); }
+  #crosshair.hot::before, #crosshair.hot::after { background:#ffe14d; }
+  #judges { position:absolute; inset:0; }
+  .judge { position:absolute; font-family:'Press Start 2P',monospace; font-size:20px; transform:translate(-50%,-50%); animation:pop .55s ease-out forwards; text-shadow:2px 2px 0 #000; }
+  @keyframes pop { 0%{transform:translate(-50%,-50%) scale(1.6);opacity:1} 70%{opacity:1} 100%{transform:translate(-50%,-120%) scale(1);opacity:0} }
+  #arrow { position:absolute; width:0; height:0; border-left:14px solid transparent; border-right:14px solid transparent; border-bottom:26px solid #fff; filter:drop-shadow(2px 2px 0 #000); transform-origin:50% 50%; }
+  #lead { position:absolute; left:50%; top:38%; transform:translate(-50%,-50%); font-family:'Press Start 2P',monospace; font-size:28px; }
+  #pulse { position:absolute; inset:0; box-shadow:inset 0 0 120px rgba(255,255,255,0); }
+
+  /* Panels */
+  .overlay { position:fixed; inset:0; display:flex; align-items:center; justify-content:center; background:rgba(10,12,20,.55); padding:16px; }
+  .panel { background:rgba(0,0,0,.72); border:4px solid #000; box-shadow:inset 0 0 0 3px #6f6f6f; padding:28px 32px; width:min(560px,100%); text-align:center; }
+  h1 { font-family:'Press Start 2P',monospace; font-size:34px; margin:0 0 6px; color:#ffe14d; text-shadow:4px 4px 0 #6b4b00; letter-spacing:2px; }
+  h2 { font-family:'Press Start 2P',monospace; font-size:20px; margin:0 0 18px; }
+  .sub { font-size:24px; color:#bbb; margin:0 0 18px; }
+  .status { font-size:24px; color:#7dff5c; min-height:28px; margin-bottom:14px; }
+  .row { display:flex; gap:10px; align-items:center; justify-content:center; margin:10px 0; font-size:24px; flex-wrap:wrap; }
+  .row label { min-width:150px; text-align:right; }
+  input[type=range] { width:200px; accent-color:#7dff5c; }
+  .btn { font-family:'VT323',monospace; font-size:28px; color:#fff; background:#7a7a7a; border:3px solid #000; box-shadow:inset 3px 3px 0 #a9a9a9, inset -3px -3px 0 #4a4a4a; padding:6px 22px; cursor:pointer; text-shadow:2px 2px 0 #3f3f3f; min-width:110px; }
+  .btn:hover { background:#7f8fc4; box-shadow:inset 3px 3px 0 #b3c0ee, inset -3px -3px 0 #4a5584; }
+  .btn.sel { background:#4c8f2e; box-shadow:inset 3px 3px 0 #7fcf55, inset -3px -3px 0 #2b5a18; }
+  .btn:disabled { opacity:.5; cursor:default; }
+  .btn.big { font-size:36px; padding:8px 40px; margin-top:12px; }
+  .help { font-size:21px; color:#aaa; margin-top:18px; line-height:1.25; }
+  kbd { font-family:inherit; background:#333; border:2px solid #000; padding:0 6px; color:#fff; }
+  .stats { display:grid; grid-template-columns:1fr 1fr; gap:6px 24px; font-size:28px; margin:16px auto; max-width:360px; text-align:left; }
+  .stats b { text-align:right; }
+  #rank { font-family:'Press Start 2P',monospace; font-size:72px; margin:8px 0; }
+  #menu { background-size:cover; background-position:center; }
+  .drop { border:3px dashed #6f6f6f; padding:10px 12px; font-size:22px; color:#ccc; cursor:pointer; margin:0 0 6px; line-height:1.1; }
+  .drop:hover, body.dragging .drop { border-color:#7dff5c; color:#fff; background:rgba(125,255,92,.08); }
+  .drop small { color:#888; font-size:18px; }
+  #diffs .btn { font-size:22px; min-width:0; padding:4px 12px; }
+  #diffs .btn small { color:#d8d8d8; font-size:17px; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<div id="hud" class="hidden">
+  <div id="progress"></div>
+  <div id="pulse"></div>
+  <div id="score">00000000</div>
+  <div id="acc">100.00%</div>
+  <div id="combo">0x</div>
+  <div id="judges"></div>
+  <div id="arrow" class="hidden"></div>
+  <div id="lead" class="hidden"></div>
+  <div id="crosshair"></div>
+</div>
+
+<div id="menu" class="overlay">
+  <div class="panel">
+    <h1>BLOCKBEAT</h1>
+    <p class="sub">demo · ritmo + mira em primeira pessoa</p>
+    <div class="status" id="status">Carregando música…</div>
+    <div id="drop" class="drop">Arraste um <b>.osz</b> aqui ou <u>clique pra escolher</u><br><small>(também aceita .osu + áudio, ou só um áudio)</small>
+      <input type="file" id="file" accept=".osz,.osu,.mp3,.ogg,.wav,audio/*" multiple hidden></div>
+    <div class="row" id="diffs"></div>
+    <div class="row"><label>Sensibilidade</label><input type="range" id="sens" min="0.5" max="4" step="0.1" value="1.6"><span id="sensV">1.6</span></div>
+    <div class="row"><label>Offset (ms)</label><input type="range" id="offset" min="-150" max="150" step="5" value="0"><span id="offV">0</span></div>
+    <div class="row"><label>Hitsound</label><input type="range" id="hsvol" min="0" max="1" step="0.05" value="0.6"><span id="hsV">60%</span></div>
+    <button class="btn big" id="play" disabled>JOGAR</button>
+    <div class="row"><button class="btn" id="auto" disabled>Assistir autoplay</button></div>
+    <div class="help">
+      Mire com o mouse e clique (<kbd>LMB</kbd>/<kbd>RMB</kbd> ou <kbd>Z</kbd>/<kbd>X</kbd>) quando o quadrado encolher até o bloco.<br>
+      <kbd>Esc</kbd> pausa · <kbd>R</kbd> reinicia
+    </div>
+  </div>
+</div>
+
+<div id="pause" class="overlay hidden">
+  <div class="panel">
+    <h2>PAUSADO</h2>
+    <button class="btn big" id="resume">Continuar</button>
+    <div class="row" style="margin-top:16px">
+      <button class="btn" id="restartP">Reiniciar</button>
+      <button class="btn" id="menuP">Menu</button>
+    </div>
+    <div class="status" id="pauseMsg" style="color:#ffd23f"></div>
+  </div>
+</div>
+
+<div id="results" class="overlay hidden">
+  <div class="panel">
+    <h2>RESULTADO</h2>
+    <div id="rank">S</div>
+    <div class="stats" id="stats"></div>
+    <div class="row">
+      <button class="btn" id="restartR">Jogar de novo</button>
+      <button class="btn" id="menuR">Menu</button>
+    </div>
+  </div>
+</div>
+
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "fflate": "https://cdn.jsdelivr.net/npm/fflate@0.8.2/esm/browser.js"
+} }
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { unzipSync, strFromU8 } from 'fflate';
+
+const $ = id => document.getElementById(id);
+const clamp = THREE.MathUtils.clamp;
+
+// ------------------------------------------------------------------ RNG / noise
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function hash2(x,z){let h=Math.imul(x|0,374761393)+Math.imul(z|0,668265263);h=Math.imul(h^(h>>>13),1274126177);return((h^(h>>>16))>>>0)/4294967296;}
+function vnoise(x,z){const xi=Math.floor(x),zi=Math.floor(z),xf=x-xi,zf=z-zi;const s=t=>t*t*(3-2*t);const a=hash2(xi,zi),b=hash2(xi+1,zi),c=hash2(xi,zi+1),d=hash2(xi+1,zi+1);const u=s(xf),v=s(zf);return a+(b-a)*u+(c-a)*v+(a-b-c+d)*u*v;}
+function fbm(x,z){return vnoise(x,z)*.6+vnoise(x*2.1,z*2.1)*.28+vnoise(x*4.3,z*4.3)*.12;}
+
+// ------------------------------------------------------------------ pixel textures (procedural, 16x16)
+function makeTex(size, draw){
+  const c=document.createElement('canvas'); c.width=c.height=size;
+  const g=c.getContext('2d'); draw(g,size);
+  const t=new THREE.CanvasTexture(c);
+  t.magFilter=THREE.NearestFilter; t.minFilter=THREE.NearestFilter; t.generateMipmaps=false;
+  t.colorSpace=THREE.SRGBColorSpace; return t;
+}
+function speckle(g,s,rnd,pal){for(let y=0;y<s;y++)for(let x=0;x<s;x++){g.fillStyle=pal[Math.floor(rnd()*pal.length)];g.fillRect(x,y,1,1);}}
+const PAL = {
+  grass:['#5b8f2e','#66a033','#4f8228','#73ad3b','#5f9631'],
+  dirt:['#7a5536','#6b4a2f','#86603d','#5e4029','#7f5a39'],
+  stone:['#7d7d7d','#8a8a8a','#727272','#959595','#6a6a6a'],
+  sand:['#dbcf8c','#d2c47e','#e3d89a','#cbbd75'],
+  leaves:['#2f6b1f','#3a7d26','#285c1a','#44892d','#1f4a14'],
+};
+const R = mulberry32(1337);
+const TEX = {
+  grassTop: makeTex(16,(g,s)=>speckle(g,s,R,PAL.grass)),
+  grassSide: makeTex(16,(g,s)=>{speckle(g,s,R,PAL.dirt);for(let x=0;x<s;x++){const d=3+(R()<.5?1:0)+(R()<.2?1:0);for(let y=0;y<d;y++){g.fillStyle=PAL.grass[Math.floor(R()*5)];g.fillRect(x,y,1,1);}}}),
+  dirt: makeTex(16,(g,s)=>speckle(g,s,R,PAL.dirt)),
+  stone: makeTex(16,(g,s)=>{speckle(g,s,R,PAL.stone);g.fillStyle='#5e5e5e';for(let i=0;i<7;i++){const x=Math.floor(R()*14),y=Math.floor(R()*15);g.fillRect(x,y,2+Math.floor(R()*2),1);}}),
+  sand: makeTex(16,(g,s)=>speckle(g,s,R,PAL.sand)),
+  leaves: makeTex(16,(g,s)=>speckle(g,s,R,PAL.leaves)),
+  logSide: makeTex(16,(g,s)=>{for(let x=0;x<s;x++){const b=['#6b4f2c','#5a4224','#7a5a33'][x%3===0?1:(R()<.5?0:2)];for(let y=0;y<s;y++){g.fillStyle=R()<.15?'#4a361e':b;g.fillRect(x,y,1,1);}}}),
+  logTop: makeTex(16,(g,s)=>{for(let y=0;y<s;y++)for(let x=0;x<s;x++){const d=Math.max(Math.abs(x-7.5),Math.abs(y-7.5));g.fillStyle=d>6.5?'#5a4224':(Math.floor(d)%2?'#a8844f':'#8f6d3e');g.fillRect(x,y,1,1);}}),
+};
+const lam = map => new THREE.MeshLambertMaterial({map});
+const MAT = {
+  grass:[lam(TEX.grassSide),lam(TEX.grassSide),lam(TEX.grassTop),lam(TEX.dirt),lam(TEX.grassSide),lam(TEX.grassSide)],
+  dirt:lam(TEX.dirt), stone:lam(TEX.stone), sand:lam(TEX.sand), leaves:lam(TEX.leaves),
+  log:[lam(TEX.logSide),lam(TEX.logSide),lam(TEX.logTop),lam(TEX.logTop),lam(TEX.logSide),lam(TEX.logSide)],
+};
+
+// target (note) textures — one colour per combo
+const COLORS = [
+  {base:'#ff5c8a',dark:'#8f1f45',light:'#ffb3c9'},
+  {base:'#3fc8ff',dark:'#145f88',light:'#b3ecff'},
+  {base:'#ffd23f',dark:'#8a6a00',light:'#fff0b0'},
+  {base:'#8cff5c',dark:'#2f7a18',light:'#d6ffc2'},
+];
+const DIGITS = ['111101101101111','010110010010111','111001111100111','111001111001111','101101111001001','111100111001111','111100111101111','111001010010010','111101111101111','111101111001111'];
+function drawTarget(g,s,col,num){
+  const r=mulberry32(num*31+col.base.length);
+  g.fillStyle=col.dark; g.fillRect(0,0,s,s);
+  for(let y=2;y<s-2;y++)for(let x=2;x<s-2;x++){g.fillStyle=r()<.18?col.light:col.base;g.fillRect(x,y,1,1);}
+  g.fillStyle=col.light; g.fillRect(2,2,s-4,2); g.fillRect(2,2,2,s-4);
+  g.fillStyle=col.dark; g.fillRect(2,s-4,s-4,2); g.fillRect(s-4,2,2,s-4);
+  if(num!=null){
+    const p=DIGITS[num%10], sc=3, ox=Math.floor((s-3*sc)/2), oy=Math.floor((s-5*sc)/2);
+    for(let i=0;i<15;i++) if(p[i]==='1'){const x=ox+(i%3)*sc,y=oy+Math.floor(i/3)*sc;g.fillStyle='#000';g.fillRect(x+1,y+1,sc,sc);g.fillStyle='#fff';g.fillRect(x,y,sc,sc);}
+  }
+}
+const TARGET_TEX = COLORS.map(col=>({
+  plain: makeTex(32,(g,s)=>drawTarget(g,s,col,null)),
+  nums: Array.from({length:10},(_,n)=>makeTex(32,(g,s)=>drawTarget(g,s,col,n))),
+}));
+const PARTICLE_MAT = TARGET_TEX.map(t=>new THREE.MeshBasicMaterial({map:t.plain}));
+const FRAME_TEX = makeTex(64,(g,s)=>{g.clearRect(0,0,s,s);g.fillStyle='#fff';const w=4;g.fillRect(0,0,s,w);g.fillRect(0,s-w,s,w);g.fillRect(0,0,w,s);g.fillRect(s-w,0,w,s);});
+
+// ------------------------------------------------------------------ scene
+const canvas=$('c');
+const renderer=new THREE.WebGLRenderer({canvas,antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.setSize(innerWidth,innerHeight);
+const scene=new THREE.Scene();
+const SKY=new THREE.Color('#8fb8ff');
+scene.background=SKY; scene.fog=new THREE.Fog(SKY,35,75);
+const camera=new THREE.PerspectiveCamera(72,innerWidth/innerHeight,.05,300);
+camera.rotation.order='YXZ';
+scene.add(new THREE.HemisphereLight('#eef6ff','#6a5a40',2.1));
+const sunLight=new THREE.DirectionalLight('#fff6dd',2.2); sunLight.position.set(30,60,-20); scene.add(sunLight);
+
+// terrain
+const W=56, WL=4;
+const H=new Map(); const key=(x,z)=>x+','+z;
+function height(x,z){
+  let h=Math.round(3+fbm(x*.055+20,z*.055-7)*11);
+  const d=Math.hypot(x,z);
+  if(d<26) h=Math.round(THREE.MathUtils.lerp(Math.min(h,5),h,clamp((d-14)/12,0,1)));  // meadow around player
+  if(d<9) h=Math.max(h,Math.round(11-d*0.9));                                      // little hill to stand on
+  return h;
+}
+for(let x=-W;x<=W;x++)for(let z=-W;z<=W;z++)H.set(key(x,z),height(x,z));
+const lists={grass:[],dirt:[],stone:[],sand:[],log:[],leaves:[]};
+for(let x=-W;x<=W;x++)for(let z=-W;z<=W;z++){
+  const h=H.get(key(x,z));
+  let mn=h; for(const [dx,dz] of [[1,0],[-1,0],[0,1],[0,-1]]){const n=H.get(key(x+dx,z+dz)); if(n!==undefined) mn=Math.min(mn,n);}
+  const bottom=Math.min(h,mn+1);
+  for(let y=h;y>=bottom-1;y--){
+    let t; if(y===h) t = h<=WL ? 'sand' : 'grass'; else if(y>h-3) t = h<=WL ? 'sand':'dirt'; else t='stone';
+    lists[t].push(x,y,z);
+  }
+}
+// trees (kept out of the play cone in front of the player)
+const TR=mulberry32(99);
+for(let i=0;i<170;i++){
+  const x=Math.floor((TR()*2-1)*(W-3)), z=Math.floor((TR()*2-1)*(W-3));
+  const d=Math.hypot(x,z); if(d<6) continue;
+  if(z<0 && Math.abs(x)< -z*1.3+6 && d<34) continue;
+  const h=H.get(key(x,z)); if(h<=WL) continue;
+  const th=4+Math.floor(TR()*2);
+  for(let y=1;y<=th;y++) lists.log.push(x,h+y,z);
+  for(let dy=th-1;dy<=th+2;dy++){
+    const r = dy>=th+1 ? 1 : 2;
+    for(let dx=-r;dx<=r;dx++)for(let dz=-r;dz<=r;dz++){
+      if(dx===0&&dz===0&&dy<=th) continue;
+      if(r===2&&Math.abs(dx)===2&&Math.abs(dz)===2&&TR()<.6) continue;
+      if(dy===th+2 && Math.abs(dx)+Math.abs(dz)>1) continue;
+      lists.leaves.push(x+dx,h+dy,z+dz);
+    }
+  }
+}
+const cube=new THREE.BoxGeometry(1,1,1);
+const tmp=new THREE.Object3D();
+for(const [t,arr] of Object.entries(lists)){
+  const n=arr.length/3; if(!n) continue;
+  const im=new THREE.InstancedMesh(cube,MAT[t],n);
+  for(let i=0;i<n;i++){tmp.position.set(arr[i*3],arr[i*3+1],arr[i*3+2]);tmp.updateMatrix();im.setMatrixAt(i,tmp.matrix);}
+  scene.add(im);
+}
+const water=new THREE.Mesh(new THREE.PlaneGeometry(W*2+2,W*2+2),new THREE.MeshLambertMaterial({color:'#3a6fd8',transparent:true,opacity:.75}));
+water.rotation.x=-Math.PI/2; water.position.y=WL+.35; scene.add(water);
+// clouds
+const clouds=new THREE.Group(); const CR=mulberry32(7);
+const cloudMat=new THREE.MeshLambertMaterial({color:'#ffffff',transparent:true,opacity:.92,emissive:'#888'});
+for(let i=0;i<22;i++){const c=new THREE.Mesh(new THREE.BoxGeometry(6+CR()*12,1.2,4+CR()*8),cloudMat);c.position.set((CR()*2-1)*90,36+CR()*4,(CR()*2-1)*90);clouds.add(c);}
+scene.add(clouds);
+// sun
+const sun=new THREE.Mesh(new THREE.PlaneGeometry(14,14),new THREE.MeshBasicMaterial({color:'#fff7c2',fog:false}));
+sun.position.set(60,110,-160); sun.lookAt(0,0,0); scene.add(sun);
+
+const EYE=new THREE.Vector3(0,H.get(key(0,0))+.5+1.62,0);
+camera.position.copy(EYE);
+let yaw=0, pitch=.1;
+
+// ------------------------------------------------------------------ audio
+const actx=new (window.AudioContext||window.webkitAudioContext)();
+const musicGain=actx.createGain(); musicGain.gain.value=.85;
+const analyser=actx.createAnalyser(); analyser.fftSize=512;
+musicGain.connect(analyser); analyser.connect(actx.destination);
+const sfxGain=actx.createGain(); sfxGain.gain.value=.6; sfxGain.connect(actx.destination);
+const noiseBuf=actx.createBuffer(1,actx.sampleRate*.15,actx.sampleRate);
+{const d=noiseBuf.getChannelData(0); for(let i=0;i<d.length;i++) d[i]=Math.random()*2-1;}
+function sfx(kind){
+  const t=actx.currentTime;
+  if(kind==='miss'){
+    const o=actx.createOscillator(),g=actx.createGain();o.type='triangle';
+    o.frequency.setValueAtTime(140,t);o.frequency.exponentialRampToValueAtTime(50,t+.2);
+    g.gain.setValueAtTime(.35,t);g.gain.exponentialRampToValueAtTime(.001,t+.22);
+    o.connect(g).connect(sfxGain);o.start(t);o.stop(t+.25);return;
+  }
+  if(kind==='tick'||kind==='edge'){ // slider tick: short soft blip · repeat/end: brighter clack
+    const o=actx.createOscillator(),g=actx.createGain(); o.type=kind==='tick'?'sine':'square';
+    o.frequency.setValueAtTime(kind==='tick'?1500:1100,t);
+    g.gain.setValueAtTime(kind==='tick'?.1:.09,t); g.gain.exponentialRampToValueAtTime(.001,t+(kind==='tick'?.04:.07));
+    o.connect(g).connect(sfxGain); o.start(t); o.stop(t+.08); return;
+  }
+  const n=actx.createBufferSource(); n.buffer=noiseBuf;
+  const f=actx.createBiquadFilter(); f.type='bandpass'; f.frequency.value=kind==='300'?3800:2600; f.Q.value=1.2;
+  const g=actx.createGain(); g.gain.setValueAtTime(.55,t); g.gain.exponentialRampToValueAtTime(.001,t+.07);
+  n.connect(f).connect(g).connect(sfxGain); n.start(t); n.stop(t+.08);
+  const o=actx.createOscillator(),og=actx.createGain(); o.type='square';
+  o.frequency.setValueAtTime(kind==='300'?920:kind==='100'?700:520,t); o.frequency.exponentialRampToValueAtTime(180,t+.06);
+  og.gain.setValueAtTime(.12,t); og.gain.exponentialRampToValueAtTime(.001,t+.08);
+  o.connect(og).connect(sfxGain); o.start(t); o.stop(t+.1);
+}
+
+let songBuf=null;
+
+// ------------------------------------------------------------------ .osu parsing
+function parseOsu(text){
+  text=text.replace(/^﻿/,'');
+  const S={}; let sec=null;
+  for(const line of text.split(/\r?\n/)){
+    if(!line.trim()||line.startsWith('//')) continue;
+    const m=line.match(/^\s*\[(.+)\]\s*$/); if(m){sec=m[1];S[sec]=[];continue;}
+    if(sec) S[sec].push(line);
+  }
+  const kv=name=>{const o={};for(const l of S[name]||[]){const i=l.indexOf(':');if(i>0)o[l.slice(0,i).trim()]=l.slice(i+1).trim();}return o;};
+  const general=kv('General'), meta=kv('Metadata'), diff=kv('Difficulty');
+  let bg=null;
+  for(const l of S.Events||[]){const m=l.match(/^0\s*,\s*[-\d]+\s*,\s*"?([^",]+)"?/); if(m){bg=m[1];break;}}
+  const timing=(S.TimingPoints||[]).map(l=>{const p=l.split(',');return{t:+p[0],bl:+p[1],unin:p.length<7?true:p[6].trim()==='1'};})
+    .filter(p=>isFinite(p.t)&&isFinite(p.bl)).sort((a,b)=>a.t-b.t);
+  const objects=[];
+  for(const l of S.HitObjects||[]){
+    const p=l.split(','); const x=+p[0],y=+p[1],t=+p[2],type=+p[3];
+    if(!isFinite(t)) continue;
+    const o={x,y,t,nc:!!(type&4),skip:(type>>4)&7};
+    if(type&1) o.kind='circle';
+    else if(type&2){
+      o.kind='slider';
+      const cp=(p[5]||'L').split('|');
+      o.curve=cp[0];
+      o.pts=[{x,y},...cp.slice(1).map(s=>{const[a,b]=s.split(':');return{x:+a,y:+b};})];
+      o.slides=Math.max(1,+p[6]||1); o.length=+p[7]||0;
+    }
+    else if(type&8){ o.kind='spinner'; o.end=+p[5]; }
+    else continue;
+    objects.push(o);
+  }
+  objects.sort((a,b)=>a.t-b.t);
+  return {general,meta,diff,timing,objects,bg};
+}
+
+// ------------------------------------------------------------------ slider curves (osu! pixel space)
+const polyLen=P=>{let s=0;for(let i=1;i<P.length;i++)s+=Math.hypot(P[i].x-P[i-1].x,P[i].y-P[i-1].y);return s;};
+function bezier(P,out){
+  const n=clamp(Math.ceil(polyLen(P)/3),2,400);
+  for(let i=0;i<=n;i++){
+    const t=i/n; const q=P.map(p=>({x:p.x,y:p.y}));
+    for(let k=q.length-1;k>0;k--) for(let j=0;j<k;j++){q[j].x+=(q[j+1].x-q[j].x)*t;q[j].y+=(q[j+1].y-q[j].y)*t;}
+    out.push(q[0]);
+  }
+}
+function arc(a,b,c,out){
+  const d=2*(a.x*(b.y-c.y)+b.x*(c.y-a.y)+c.x*(a.y-b.y));
+  if(Math.abs(d)<1e-2) return bezier([a,b,c],out);
+  const A=a.x*a.x+a.y*a.y,B=b.x*b.x+b.y*b.y,C=c.x*c.x+c.y*c.y;
+  const ux=(A*(b.y-c.y)+B*(c.y-a.y)+C*(a.y-b.y))/d, uy=(A*(c.x-b.x)+B*(a.x-c.x)+C*(b.x-a.x))/d;
+  const r=Math.hypot(a.x-ux,a.y-uy);
+  const TAU=Math.PI*2, norm=v=>((v%TAU)+TAU)%TAU;
+  const t0=Math.atan2(a.y-uy,a.x-ux), t1=Math.atan2(b.y-uy,b.x-ux), t2=Math.atan2(c.y-uy,c.x-ux);
+  const span = norm(t1-t0)<norm(t2-t0) ? norm(t2-t0) : -norm(t0-t2);
+  const n=clamp(Math.ceil(Math.abs(span)*r/3),2,400);
+  for(let i=0;i<=n;i++){const th=t0+span*i/n; out.push({x:ux+Math.cos(th)*r,y:uy+Math.sin(th)*r});}
+}
+function catmull(P,out){
+  for(let i=0;i<P.length-1;i++){
+    const p0=P[i-1]||P[i],p1=P[i],p2=P[i+1],p3=P[i+2]||p2;
+    for(let s=0;s<=20;s++){
+      const t=s/20,t2=t*t,t3=t2*t;
+      const f=(a,b,c,d)=>.5*(2*b+(-a+c)*t+(2*a-5*b+4*c-d)*t2+(-a+3*b-3*c+d)*t3);
+      out.push({x:f(p0.x,p1.x,p2.x,p3.x),y:f(p0.y,p1.y,p2.y,p3.y)});
+    }
+  }
+}
+function buildPath(o){
+  const P=o.pts, raw=[];
+  if(P.length<2) raw.push(P[0],P[0]);
+  else if(o.curve==='L'||P.length===2) raw.push(...P);
+  else if(o.curve==='P'&&P.length===3) arc(P[0],P[1],P[2],raw);
+  else if(o.curve==='C') catmull(P,raw);
+  else { // Bézier; repeated points ("red anchors") split segments
+    let seg=[P[0]];
+    for(let i=1;i<P.length;i++){
+      seg.push(P[i]);
+      const red=i<P.length-1&&P[i].x===P[i+1].x&&P[i].y===P[i+1].y;
+      if(red||i===P.length-1){ if(seg.length>1) bezier(seg,raw); seg=[P[i]]; if(red) i++; }
+    }
+  }
+  // walk to the declared pixel length (truncate or extend linearly)
+  const pts=[raw[0]], cum=[0]; let L=0;
+  for(let i=1;i<raw.length;i++){
+    const a=pts[pts.length-1], b=raw[i], d=Math.hypot(b.x-a.x,b.y-a.y);
+    if(d<1e-6) continue;
+    if(o.length>0&&L+d>=o.length){const f=(o.length-L)/d;pts.push({x:a.x+(b.x-a.x)*f,y:a.y+(b.y-a.y)*f});L=o.length;cum.push(L);break;}
+    pts.push(b); L+=d; cum.push(L);
+  }
+  if(o.length>L&&pts.length>=2){
+    const a=pts[pts.length-2], b=pts[pts.length-1], d=Math.hypot(b.x-a.x,b.y-a.y)||1, e=o.length-L;
+    pts.push({x:b.x+(b.x-a.x)/d*e,y:b.y+(b.y-a.y)/d*e}); L=o.length; cum.push(L);
+  }
+  return {pts,cum,len:L};
+}
+function pathAt(path,f){
+  const s=f*path.len, c=path.cum; let lo=0,hi=c.length-1;
+  if(hi<=0) return path.pts[0];
+  while(hi-lo>1){const m=(lo+hi)>>1; if(c[m]<=s) lo=m; else hi=m;}
+  const a=path.pts[lo], b=path.pts[hi], k=clamp((s-c[lo])/((c[hi]-c[lo])||1),0,1);
+  return {x:a.x+(b.x-a.x)*k,y:a.y+(b.y-a.y)*k};
+}
+function timingAt(timing,t){
+  let bl=(timing.find(p=>p.unin)||{bl:500}).bl, sv=1;
+  for(const p of timing){ if(p.t>t+1) break; if(p.unin){bl=p.bl;sv=1;} else sv=clamp(-100/p.bl,.1,10); }
+  return {bl,sv};
+}
+
+// ------------------------------------------------------------------ chart (osu! playfield 512x384 → yaw/pitch)
+const KX=.75/256, P0=.2;
+const yawOf=x=>-(x-256)*KX, pitchOf=y=>P0-(y-192)*KX;
+function buildChart(osu){
+  const d=osu.diff, num=(v,def)=>isFinite(parseFloat(v))?parseFloat(v):def;
+  const CS=num(d.CircleSize,4), OD=num(d.OverallDifficulty,5), AR=num(d.ApproachRate,OD), SM=num(d.SliderMultiplier,1.4), TR=num(d.SliderTickRate,1);
+  const SL=num(osu.general.StackLeniency,.7);
+  const preempt=(AR<5?1200+600*(5-AR)/5:1200-750*(AR-5)/5)/1000;
+  const rPx=54.4-4.48*CS;
+  const chart={AR,OD,CS,preempt,rPx,win:{300:(80-6*OD)/1000,100:(140-8*OD)/1000,50:(200-10*OD)/1000},notes:[],spinners:0};
+  let col=-1, cnum=0;
+  for(const o of osu.objects){
+    if(o.kind==='spinner'){chart.spinners++;continue;}
+    if(o.nc||col<0){ col=(col+1+(o.skip||0))%COLORS.length; cnum=0; }
+    cnum++;
+    const n={t:o.t/1000,x:o.x,y:o.y,col,num:cnum,kind:o.kind,stack:0,end:o.t/1000};
+    if(o.kind==='slider'){
+      const path=buildPath(o), {bl,sv}=timingAt(osu.timing,o.t);
+      n.path=path; n.slides=o.slides;
+      n.slideDur=Math.max(.05,path.len/(SM*100*sv)*bl/1000);
+      n.end=n.t+n.slideDur*o.slides;
+      // osu!stable slider events: ticks every (beat / tickRate), repeats, and the end (checked 36ms early)
+      const pxPerSec=path.len/n.slideDur, tickDist=SM*100*sv/TR;
+      n.ticks=[];
+      if(tickDist>1) for(let dd=tickDist; dd<path.len-pxPerSec*.01 && n.ticks.length<32; dd+=tickDist) n.ticks.push(dd/path.len);
+      n.events=[];
+      for(let s=0;s<o.slides;s++){
+        const s0=n.t+s*n.slideDur, fwd=s%2===0;
+        for(let k=0;k<n.ticks.length;k++) n.events.push({t:s0+(fwd?n.ticks[k]:1-n.ticks[k])*n.slideDur,type:'tick',k});
+        if(s<o.slides-1) n.events.push({t:s0+n.slideDur,type:'repeat'});
+      }
+      n.events.push({t:Math.max(n.t+(n.end-n.t)/2,n.end-.036),type:'end'});
+      n.events.sort((a,b)=>a.t-b.t);
+    }
+    chart.notes.push(n);
+  }
+  for(let i=1;i<chart.notes.length;i++){ // simple stacking so overlapping notes don't hide each other
+    const a=chart.notes[i-1], b=chart.notes[i];
+    if(Math.hypot(a.x-b.x,a.y-b.y)<3 && b.t-a.end<preempt*SL) b.stack=a.stack+1;
+  }
+  for(const n of chart.notes){
+    const off=n.stack*rPx*.1; n.x-=off; n.y-=off;
+    if(n.path&&off) n.path.pts=n.path.pts.map(p=>({x:p.x-off,y:p.y-off}));
+    n.yaw=yawOf(n.x); n.pitch=pitchOf(n.y);
+  }
+  chart.end=chart.notes.reduce((m,n)=>Math.max(m,n.end),0);
+  chart.sliders=chart.notes.filter(n=>n.kind==='slider').length;
+  return chart;
+}
+
+// ------------------------------------------------------------------ fallback: auto-map from onsets (only when there is no .osu)
+const GEN={
+  easy:  {name:'Fácil',  minGap:.55, ar:5,   od:3, spacing:150, combo:6,  cs:3.5},
+  normal:{name:'Normal', minGap:.34, ar:7,   od:5, spacing:210, combo:8,  cs:4},
+  hard:  {name:'Difícil',minGap:.24, ar:8.5, od:7, spacing:270, combo:10, cs:4.2},
+};
+function detectOnsets(buf,minGap){
+  const sr=buf.sampleRate, a=buf.getChannelData(0), b=buf.numberOfChannels>1?buf.getChannelData(1):a;
+  const hop=512, n=Math.floor(a.length/hop), env=new Float32Array(n);
+  let prev=0;
+  for(let i=0;i<n;i++){let s=0;const o=i*hop;for(let j=0;j<hop;j++){const x=(a[o+j]+b[o+j])*.5;const y=x-.97*prev;prev=x;s+=y*y;}env[i]=Math.log1p(200*Math.sqrt(s/hop));}
+  const flux=new Float32Array(n); let gm=0;
+  for(let i=1;i<n;i++){flux[i]=Math.max(0,env[i]-env[i-1]);gm+=flux[i];} gm/=n;
+  const Wn=32, peaks=[];
+  for(let i=4;i<n-4;i++){
+    const f=flux[i]; let mx=true; for(let k=-4;k<=4;k++) if(k&&flux[i+k]>f){mx=false;break;} if(!mx) continue;
+    let m=0; for(let k=Math.max(0,i-Wn);k<Math.min(n,i+Wn);k++) m+=flux[k]; m/=Math.min(n,i+Wn)-Math.max(0,i-Wn);
+    if(f>m*1.5+gm*.4) peaks.push({t:i*hop/sr,s:f});
+  }
+  peaks.sort((p,q)=>q.s-p.s);
+  const acc=[];
+  for(const p of peaks){ if(p.t<1.2) continue; if(acc.every(q=>Math.abs(q-p.t)>=minGap)) acc.push(p.t); }
+  return acc.sort((x,y)=>x-y);
+}
+function generatedOsu(buf,key){
+  const D=GEN[key];
+  let times=detectOnsets(buf,D.minGap);
+  if(times.length<30){ times=[]; for(let t=2;t<buf.duration-1;t+=60/120*(key==='hard'?.5:1)) times.push(t); }
+  const r=mulberry32(4242), objects=[];
+  let x=256,y=192,dir=r()*Math.PI*2,c=0,prevT=-10;
+  for(const t of times){
+    const gap=t-prevT; let nc=!objects.length;
+    if(c>=D.combo||gap>1.6){nc=true;c=0;} c++;
+    if(objects.length){
+      const dist=clamp(gap*D.spacing,45,230); dir+=(r()-.5)*2.2;
+      let nx=x+Math.cos(dir)*dist, ny=y+Math.sin(dir)*dist;
+      if(nx<32||nx>480){dir=Math.PI-dir;nx=clamp(nx,32,480);}
+      if(ny<32||ny>352){dir=-dir;ny=clamp(ny,32,352);}
+      x=nx;y=ny;
+    }
+    objects.push({x,y,t:t*1000,kind:'circle',nc,skip:0}); prevT=t;
+  }
+  return {general:{},meta:{Version:D.name},diff:{CircleSize:D.cs,OverallDifficulty:D.od,ApproachRate:D.ar},timing:[],objects,bg:null};
+}
+
+// ------------------------------------------------------------------ map sets: .osz / .osu+audio / audio only / maps/index.json
+let SET=null, diffIdx=0, CHART=null, bgURL=null;
+const fmtTime=s=>`${Math.floor(s/60)}:${String(Math.floor(s%60)).padStart(2,'0')}`;
+function setBusy(msg){ $('status').textContent=msg; $('status').style.color='#7dff5c'; $('play').disabled=$('auto').disabled=true; }
+function setError(msg){ $('status').textContent=msg; $('status').style.color='#ff6b6b'; $('play').disabled=$('auto').disabled=!CHART; }
+
+async function decode(u8){ return actx.decodeAudioData(u8.slice().buffer); }
+// files: { name: Uint8Array }
+async function loadFromFiles(files){
+  const names=Object.keys(files);
+  const lc=n=>n.toLowerCase().replace(/\\/g,'/');
+  const find=fn=>{ if(!fn) return null; const f=lc(fn); return names.find(n=>lc(n)===f)||names.find(n=>lc(n).endsWith('/'+f)); };
+  let maps=names.filter(n=>lc(n).endsWith('.osu')).map(n=>parseOsu(strFromU8(files[n])));
+  if(!maps.length) throw new Error('nenhum .osu encontrado');
+  const std=maps.filter(m=>(m.general.Mode??'0').trim()==='0');
+  const other=maps.length-std.length;
+  if(std.length) maps=std;
+  const aName=find(maps[0].general.AudioFilename)||names.find(n=>/\.(mp3|ogg|wav|m4a|flac)$/i.test(n));
+  if(!aName) throw new Error(`áudio "${maps[0].general.AudioFilename||'?'}" não está no pacote`);
+  setBusy('Decodificando áudio…');
+  songBuf=await decode(files[aName]);
+  // easiest → hardest (object count, then AR, as a stand-in for star rating)
+  const ar=m=>parseFloat(m.diff.ApproachRate??m.diff.OverallDifficulty)||5;
+  maps.sort((a,b)=>a.objects.length-b.objects.length||ar(a)-ar(b));
+  const m0=maps[0].meta;
+  if(bgURL){URL.revokeObjectURL(bgURL);bgURL=null;}
+  const bgName=find(maps[0].bg);
+  if(bgName&&/\.(jpe?g|png|webp|gif)$/i.test(bgName)) bgURL=URL.createObjectURL(new Blob([files[bgName]]));
+  SET={
+    title:m0.TitleUnicode||m0.Title||'Sem título', artist:m0.ArtistUnicode||m0.Artist||'', creator:m0.Creator||'',
+    diffs:maps.map(m=>({name:m.meta.Version||'?', osu:()=>m})), note:other&&std.length?`${other} dif. de outro modo ignorada(s)`:'',
+  };
+  applySet(maps.length>2?1:0);
+}
+function loadGenerated(title){
+  SET={title,artist:'',creator:'auto (onsets)',diffs:Object.keys(GEN).map(k=>({name:GEN[k].name,osu:()=>generatedOsu(songBuf,k)})),note:'mapa automático — arraste um .osz pra um mapa de verdade'};
+  if(bgURL){URL.revokeObjectURL(bgURL);bgURL=null;}
+  applySet(1);
+}
+function applySet(i){
+  $('menu').style.backgroundImage=bgURL?`linear-gradient(rgba(10,12,20,.55),rgba(10,12,20,.55)),url(${bgURL})`:'';
+  const box=$('diffs'); box.innerHTML='';
+  SET.diffs.forEach((d,k)=>{
+    const b=document.createElement('button'); b.className='btn'; b.textContent=d.name;
+    b.onclick=()=>selectDiff(k); box.appendChild(b);
+  });
+  selectDiff(i);
+}
+function selectDiff(i){
+  diffIdx=clamp(i,0,SET.diffs.length-1);
+  [...$('diffs').children].forEach((b,k)=>b.classList.toggle('sel',k===diffIdx));
+  CHART=buildChart(SET.diffs[diffIdx].osu());
+  const by=SET.artist?`${SET.artist} - `:'';
+  const sp=CHART.spinners?` · ${CHART.spinners} spinner(s) ignorado(s)`:'';
+  $('status').style.color='#7dff5c';
+  $('status').innerHTML=`${by}${SET.title}${SET.creator?` <span style="color:#aaa">(${SET.creator})</span>`:''}<br>`+
+    `<span style="color:#ccc">${fmtTime(songBuf.duration)} · ${CHART.notes.length} notas (${CHART.sliders} sliders) · AR ${CHART.AR} · OD ${CHART.OD} · CS ${CHART.CS}${sp}</span>`+
+    (SET.note?`<br><span style="color:#aaa">${SET.note}</span>`:'');
+  $('play').disabled=$('auto').disabled=!CHART.notes.length;
+}
+
+async function handleFiles(list){
+  const fl=[...list]; if(!fl.length) return;
+  if(state!=='menu') toMenu();
+  try{
+    const osz=fl.find(f=>/\.(osz|zip)$/i.test(f.name));
+    if(osz){
+      setBusy(`Abrindo ${osz.name}…`);
+      await loadFromFiles(unzipSync(new Uint8Array(await osz.arrayBuffer())));
+    } else if(fl.some(f=>/\.osu$/i.test(f.name))){
+      setBusy('Lendo .osu…');
+      const files={}; for(const f of fl) files[f.name]=new Uint8Array(await f.arrayBuffer());
+      await loadFromFiles(files);
+    } else {
+      const a=fl[0]; setBusy(`Analisando ${a.name}…`);
+      songBuf=await decode(new Uint8Array(await a.arrayBuffer()));
+      loadGenerated(a.name.replace(/\.[^.]+$/,''));
+    }
+  }catch(err){ console.error(err); setError('Não consegui abrir: '+(err.message||err)); }
+}
+async function loadDefault(){
+  setBusy('Carregando música…');
+  try{ // maps/index.json = {"audio":"../song.mp3","maps":["x.osu",...]} → real beatmaps for the demo song
+    const r=await fetch('maps/index.json');
+    if(r.ok){
+      const idx=await r.json(), files={};
+      for(const m of idx.maps) files[m]=new Uint8Array(await (await fetch('maps/'+m)).arrayBuffer());
+      const au=idx.audio||'../song.mp3';
+      files[au.split('/').pop()]=new Uint8Array(await (await fetch('maps/'+au)).arrayBuffer());
+      await loadFromFiles(files); return;
+    }
+  }catch(e){ console.warn('maps/index.json:',e); }
+  const r=await fetch('song.mp3'); if(!r.ok) throw new Error('song.mp3 não encontrado');
+  setBusy('Analisando música…');
+  songBuf=await decode(new Uint8Array(await r.arrayBuffer()));
+  loadGenerated('run-away-with-me');
+}
+
+// ------------------------------------------------------------------ game state
+let state='menu', pendingStart=false, source=null, startAt=0;
+let notes=[], nextSpawn=0, score=0, combo=0, maxCombo=0, counts={300:0,100:0,50:0,miss:0}, breaks=0;
+let sens=1.6, offsetMs=0, pulse=0, songEnd=0;
+let SIZE=1.5, HIT_R=1.15, RW=1.1;
+const DIST=14;
+const held=new Set();
+const particles=[], pGeo=new THREE.BoxGeometry(.24,.24,.24);
+const blockGeo=new THREE.BoxGeometry(1,1,1), frameGeo=new THREE.PlaneGeometry(1.12,1.12), planeGeo=new THREE.PlaneGeometry(1,1);
+
+// slider body texture: light rails on the edges, speckled dark body, a bright centre line (u = along the path)
+function railTex(col){
+  const t=makeTex(16,(g,s)=>{
+    const r=mulberry32(col.base.charCodeAt(1)*7);
+    for(let y=0;y<s;y++)for(let x=0;x<s;x++){
+      let c = (y<2||y>=s-2) ? col.light : (y===2||y===s-3) ? '#000' : (y===7||y===8) ? col.base : (r()<.22?col.base:col.dark);
+      if((y===7||y===8)&&x%8>=6) c=col.dark;          // dashed centre line → shows the direction of travel
+      g.fillStyle=c; g.fillRect(x,y,1,1);
+    }
+  });
+  t.wrapS=THREE.RepeatWrapping; return t;
+}
+const RAIL_TEX=COLORS.map(railTex);
+const ARROW_TEX=makeTex(16,(g,s)=>{
+  g.clearRect(0,0,s,s);
+  const P=['....#...........','....##..........','....###.........','#########.......','##########......','###########.....','##########......','#########.......','....###.........','....##..........','....#...........'];
+  P.forEach((row,y)=>[...row].forEach((ch,x)=>{ if(ch==='#'){ g.fillStyle='#000'; g.fillRect(x+3,y+3,1,1); g.fillStyle='#fff'; g.fillRect(x+2,y+2,1,1);} }));
+});
+
+function songTime(){ return actx.currentTime-startAt-(actx.outputLatency||0)-(actx.baseLatency||0)-offsetMs/1000; }
+function dirFrom(yw,pt){ return new THREE.Vector3(-Math.sin(yw)*Math.cos(pt),Math.sin(pt),-Math.cos(yw)*Math.cos(pt)); }
+const osuPos=(x,y,d=DIST)=>EYE.clone().add(dirFrom(yawOf(x),pitchOf(y)).multiplyScalar(d));
+
+function clearNotes(){
+  for(const n of notes) despawn(n);
+  for(const p of particles) scene.remove(p.m); particles.length=0;
+  notes=[]; $('judges').innerHTML='';
+}
+function resetRun(){
+  clearNotes();
+  RW=CHART.rPx*KX*DIST; SIZE=RW*1.3; HIT_R=RW*1.05;
+  notes=CHART.notes.map(m=>({...m,pos:osuPos(m.x,m.y),judged:false,done:false,obj:null,sl:null,shake:0,missT:0,ev:0,parts:0,tracking:false}));
+  nextSpawn=0; score=0; combo=0; maxCombo=0; counts={300:0,100:0,50:0,miss:0}; breaks=0;
+  songEnd=Math.min(songBuf.duration,CHART.end+2.5);
+  yaw=0; pitch=P0; held.clear();
+}
+function beginSong(){
+  if(source){try{source.stop();}catch{} source.disconnect();}
+  resetRun();
+  source=actx.createBufferSource(); source.buffer=songBuf; source.connect(musicGain);
+  startAt=actx.currentTime+2; source.start(startAt);
+  state='playing'; show('hud');
+}
+function show(which){
+  for(const id of ['menu','pause','results']) $(id).classList.toggle('hidden',id!==which);
+  document.body.style.cursor = which==='hud' ? 'none' : '';
+  $('hud').classList.toggle('hidden',!(which==='hud'||which==='pause'));
+}
+// raw mouse input: avoids OS acceleration and Chrome's pointer-lock jump bug on Windows
+let rawInput=true;
+function lockPointer(){
+  const fail=()=>{ $('pauseMsg').textContent='Aguarde um instante e clique de novo.'; };
+  let p;
+  try{ p=canvas.requestPointerLock(rawInput?{unadjustedMovement:true}:undefined); }catch{ p=null; }
+  if(p&&p.catch) p.catch(err=>{
+    if(rawInput&&err&&err.name==='NotSupportedError'){ rawInput=false; lockPointer(); } else fail();
+  });
+}
+let autoplay=false;
+function startAuto(){ autoplay=true; actx.resume(); if(document.pointerLockElement) document.exitPointerLock(); beginSong(); }
+function startFromGesture(){
+  autoplay=false; actx.resume();
+  if(document.pointerLockElement===canvas){ beginSong(); return; }
+  pendingStart=true; lockPointer();
+}
+
+let skipMoves=0, moveAvg=0;
+document.addEventListener('pointerlockchange',()=>{
+  const locked=document.pointerLockElement===canvas;
+  if(locked){
+    skipMoves=2; moveAvg=0;                   // the first deltas after locking are garbage
+    $('pauseMsg').textContent='';
+    if(pendingStart){ pendingStart=false; beginSong(); }
+    else if(state==='paused'){ actx.resume(); state='playing'; show('hud'); }
+  } else if(state==='playing'&&!autoplay){
+    held.clear(); actx.suspend(); state='paused'; show('pause');
+  }
+});
+
+// ------------------------------------------------------------------ spawning
+function makeBlock(tex,frontTex){
+  const side=new THREE.MeshBasicMaterial({map:tex,transparent:true,opacity:0});
+  const front=frontTex?new THREE.MeshBasicMaterial({map:frontTex,transparent:true,opacity:0}):side;
+  return {mesh:new THREE.Mesh(blockGeo,[side,side,side,side,front,side]),mats:frontTex?[side,front]:[side]};
+}
+function spawn(n){
+  const T=TARGET_TEX[n.col];
+  const hb=makeBlock(T.plain,T.nums[n.num%10]);
+  const frameMat=new THREE.MeshBasicMaterial({map:FRAME_TEX,color:COLORS[n.col].base,transparent:true,opacity:0,depthWrite:false});
+  const frame=new THREE.Mesh(frameGeo,frameMat); frame.position.z=.52;
+  const obj=new THREE.Group(); obj.add(hb.mesh); obj.add(frame); obj.scale.setScalar(SIZE);
+  obj.position.copy(n.pos); obj.lookAt(EYE); obj.renderOrder=10; hb.mesh.renderOrder=10; frame.renderOrder=11;
+  n.obj=obj; n.block=hb.mesh; n.frame=frame; n.mats=[...hb.mats,frameMat];
+  scene.add(obj);
+  if(n.kind==='slider') spawnSlider(n,T);
+}
+function spawnSlider(n,T){
+  const col=COLORS[n.col], N=clamp(Math.ceil(n.path.len/4),2,320);
+  const sl={N,mats:[],geos:[],group:new THREE.Group()};
+  // body: a ribbon that always faces the player, as wide as the note
+  const W=[]; for(let i=0;i<=N;i++){const p=pathAt(n.path,i/N); W.push(osuPos(p.x,p.y,DIST+.6));}
+  const half=RW*.92, pos=new Float32Array((N+1)*6), uv=new Float32Array((N+1)*4), idx=[];
+  const tng=new THREE.Vector3(), view=new THREE.Vector3(), side=new THREE.Vector3();
+  let along=0;
+  for(let i=0;i<=N;i++){
+    tng.copy(W[Math.min(N,i+1)]).sub(W[Math.max(0,i-1)]);
+    view.copy(EYE).sub(W[i]);
+    side.crossVectors(tng,view).normalize().multiplyScalar(half);
+    if(i) along+=W[i].distanceTo(W[i-1]);
+    pos.set([W[i].x+side.x,W[i].y+side.y,W[i].z+side.z, W[i].x-side.x,W[i].y-side.y,W[i].z-side.z],i*6);
+    const u=along/(half*2); uv.set([u,1,u,0],i*4);
+    if(i<N) idx.push(2*i,2*i+1,2*i+2, 2*i+1,2*i+3,2*i+2);
+  }
+  const geo=new THREE.BufferGeometry();
+  geo.setAttribute('position',new THREE.BufferAttribute(pos,3)); geo.setAttribute('uv',new THREE.BufferAttribute(uv,2)); geo.setIndex(idx);
+  const railMat=new THREE.MeshBasicMaterial({map:RAIL_TEX[n.col],transparent:true,opacity:0,side:THREE.DoubleSide,depthWrite:false});
+  sl.rail=new THREE.Mesh(geo,railMat); sl.rail.renderOrder=1; sl.rail.geometry.setDrawRange(0,0);
+  sl.group.add(sl.rail); sl.mats.push(railMat); sl.geos.push(geo);
+  // ticks
+  const tickMat=new THREE.MeshBasicMaterial({map:T.plain,transparent:true,opacity:0});
+  sl.mats.push(tickMat);
+  sl.ticks=n.ticks.map(f=>{
+    const p=pathAt(n.path,f), m=new THREE.Mesh(blockGeo,tickMat);
+    m.position.copy(osuPos(p.x,p.y,DIST+.4)); m.scale.setScalar(RW*.38); m.lookAt(EYE); m.rotation.z+=Math.PI/4; m.renderOrder=5;
+    sl.group.add(m); return {f,m,hit:false};
+  });
+  // end caps (+ reverse arrows)
+  const cap=(f,towards)=>{
+    const b=makeBlock(T.plain); sl.mats.push(...b.mats);
+    const p=pathAt(n.path,f), g=new THREE.Group(); g.add(b.mesh);
+    g.position.copy(osuPos(p.x,p.y,DIST+.3)); g.scale.setScalar(SIZE*.82); g.lookAt(EYE); b.mesh.renderOrder=6;
+    const am=new THREE.MeshBasicMaterial({map:ARROW_TEX,transparent:true,depthWrite:false}); sl.mats.push(am);
+    const arrow=new THREE.Mesh(planeGeo,am); arrow.position.z=.53; arrow.scale.setScalar(.9); arrow.renderOrder=7;
+    const q=pathAt(n.path,towards), d=osuPos(q.x,q.y,DIST+.3).sub(g.position).applyQuaternion(g.quaternion.clone().invert());
+    arrow.rotation.z=Math.atan2(d.y,d.x); g.add(arrow);
+    sl.group.add(g); return {g,mats:b.mats,arrow};
+  };
+  sl.capA=cap(0,.04); sl.capB=cap(1,.96);
+  // ball + follow ring
+  const bb=makeBlock(T.plain); sl.mats.push(...bb.mats);
+  const ringMat=new THREE.MeshBasicMaterial({map:FRAME_TEX,color:col.light,transparent:true,opacity:0,depthWrite:false}); sl.mats.push(ringMat);
+  const ring=new THREE.Mesh(frameGeo,ringMat); ring.position.z=.6;
+  sl.ballBlock=bb.mesh; sl.ballMats=bb.mats; sl.ring=ring; sl.ringMat=ringMat; sl.ringS=1;
+  sl.ball=new THREE.Group(); sl.ball.add(bb.mesh); sl.ball.add(ring); sl.ball.scale.setScalar(SIZE*.78); sl.ball.visible=false;
+  bb.mesh.renderOrder=12; ring.renderOrder=13;
+  sl.group.add(sl.ball);
+  scene.add(sl.group);
+  n.sl=sl; n.ballPos=n.pos.clone();
+}
+function despawnHead(n){
+  if(n.obj){ scene.remove(n.obj); n.obj=null; }
+  if(n.mats){ n.mats.forEach(m=>m.dispose()); n.mats=null; }
+}
+function despawn(n){
+  despawnHead(n);
+  if(n.sl){ scene.remove(n.sl.group); n.sl.mats.forEach(m=>m.dispose()); n.sl.geos.forEach(g=>g.dispose()); n.sl=null; }
+}
+
+// ------------------------------------------------------------------ feedback
+function popup(pos,text,color,small){
+  const v=pos.clone().project(camera);
+  if(v.z>1) return;
+  const el=document.createElement('div'); el.className='judge'; el.textContent=text; el.style.color=color;
+  if(small) el.style.fontSize='13px';
+  el.style.left=((v.x+1)/2*innerWidth)+'px'; el.style.top=((1-v.y)/2*innerHeight-30)+'px';
+  $('judges').appendChild(el); setTimeout(()=>el.remove(),600);
+}
+function burst(pos,col,count=14){
+  for(let i=0;i<count;i++){
+    const m=new THREE.Mesh(pGeo,PARTICLE_MAT[col]);
+    const o=new THREE.Vector3(Math.random()-.5,Math.random()-.5,Math.random()-.5).multiplyScalar(SIZE);
+    m.position.copy(pos).add(o);
+    particles.push({m,v:o.multiplyScalar(5).add(new THREE.Vector3(0,3.5,0)),life:.7,max:.7,spin:new THREE.Vector3(Math.random()*10,Math.random()*10,0)});
+    scene.add(m);
+  }
+}
+function addCombo(base){
+  combo++; maxCombo=Math.max(maxCombo,combo);
+  score+=Math.round(base*(1+Math.min(combo,200)/25));
+  $('combo').animate([{transform:'scale(1.25)'},{transform:'scale(1)'}],{duration:120});
+}
+function breakCombo(){ if(combo>=10) sfx('miss'); combo=0; }
+const JCOL={300:'#7fdcff',100:'#8cff5c',50:'#ffd23f'};
+
+// circles
+function judgeCircle(n,res){
+  n.judged=true; counts[res]++;
+  if(res==='miss'){
+    breakCombo(); popup(n.pos,'✕','#ff4d4d');
+    n.missT=.25; for(const m of n.mats) m.color.set('#ff3030');
+    return;
+  }
+  addCombo(+res); sfx(res); popup(n.pos,res,JCOL[res]); burst(n.pos,n.col);
+  n.done=true; despawn(n);
+}
+// sliders: judged like osu!stable → 300 all parts, 100 ≥ half, 50 any, miss none
+function sliderHead(n,hit,res){
+  n.judged=true;
+  if(hit){ n.parts++; addCombo(30); sfx(res); burst(n.pos,n.col,8); despawnHead(n); }
+  else { breakCombo(); popup(n.pos,'✕','#ff4d4d',true); n.missT=.25; n.headMiss=true; for(const m of n.mats) m.color.set('#ff3030'); }
+}
+function sliderEvent(n,e){
+  const S=n.sl, ok=tracking(n);
+  if(e.type==='repeat') for(const tk of S.ticks) tk.hit=false;   // ticks come back for the next pass
+  if(ok){
+    n.parts++;
+    if(e.type==='tick'){ addCombo(10); sfx('tick'); S.ticks[e.k].hit=true; }
+    else { addCombo(30); sfx('edge'); burst(n.ballPos,n.col,6); }
+    S.ringPulse=1;
+  } else if(e.type!=='end'){ // missing a tick/repeat breaks combo; missing the end only costs accuracy (stable rules)
+    breaks++; if(combo) popup(n.ballPos,'break','#ff9ef0',true); breakCombo();
+  }
+}
+function sliderFinish(n){
+  const total=1+n.events.length, r=n.parts/total;  const res = r>=1?'300': r>=.5?'100': r>0?'50':'miss';
+  counts[res]++;
+  if(res==='miss'){ breakCombo(); popup(n.ballPos,'✕','#ff4d4d'); }
+  else { score+=Math.round(+res*(1+Math.min(combo,200)/25)); popup(n.ballPos,res,JCOL[res]); burst(n.ballPos,n.col); if(res==='300') sfx('300'); }
+  n.done=true; despawn(n);
+}
+
+// ------------------------------------------------------------------ aiming
+const ray=new THREE.Vector3(), tv=new THREE.Vector3();
+function offAxis(pos){ // perpendicular distance from the crosshair ray (-1 if behind)
+  camera.getWorldDirection(ray);
+  tv.copy(pos).sub(camera.position);
+  const along=tv.dot(ray); if(along<=0) return -1;
+  return tv.addScaledVector(ray,-along).length();
+}
+function aimedNotes(){
+  const out=[];
+  for(const n of notes){
+    if(n.judged||!n.obj) continue;
+    const d=offAxis(n.obj.position); if(d>=0&&d<HIT_R) out.push(n);
+  }
+  return out;
+}
+// osu!-style follow: you need to be on the ball to start tracking, then the follow area grows to 2.4×
+function tracking(n){
+  if(!(autoplay||held.size)) return false;
+  const d=offAxis(n.ballPos);
+  return d>=0 && d<HIT_R*(n.tracking?2.4:1.25);
+}
+function tryHit(){
+  if(state!=='playing') return;
+  const t=songTime(), W=CHART.win;
+  const n=aimedNotes().sort((a,b)=>a.t-b.t)[0]; if(!n) return;
+  const dt=t-n.t, ad=Math.abs(dt);
+  const res = ad<=W[300]?'300': ad<=W[100]?'100': ad<=W[50]?'50': null;
+  if(!res){ if(dt<0) n.shake=.25; return; }   // too early: osu-style shake
+  if(n.kind==='slider') sliderHead(n,true,res); else judgeCircle(n,res);
+}
+
+// ------------------------------------------------------------------ input
+addEventListener('mousemove',e=>{
+  if(document.pointerLockElement!==canvas) return;
+  if(skipMoves>0){ skipMoves--; return; }
+  const dx=e.movementX, dy=e.movementY, mag=Math.hypot(dx,dy);
+  if(mag>300 && mag>moveAvg*8+80) return;        // isolated spike from the browser, not the hand
+  moveAvg=moveAvg*.8+mag*.2;
+  const k=.0013*sens*(rawInput?1.35:1);
+  yaw-=dx*k; pitch=clamp(pitch-dy*k,-1.5,1.5);
+});
+addEventListener('mousedown',e=>{ if(document.pointerLockElement===canvas&&(e.button===0||e.button===2)){ held.add('m'+e.button); tryHit(); } });
+addEventListener('mouseup',e=>held.delete('m'+e.button));
+addEventListener('blur',()=>held.clear());
+addEventListener('contextmenu',e=>e.preventDefault());
+addEventListener('keydown',e=>{
+  const k=e.key.toLowerCase();
+  if(e.repeat) return;
+  if((k==='z'||k==='x')&&!autoplay){ held.add(k); tryHit(); }
+  if(k==='escape'&&autoplay&&state==='playing') toMenu();
+  if(k==='r'&&(state==='playing'||state==='paused'||state==='results')) autoplay?startAuto():restart();
+});
+addEventListener('keyup',e=>held.delete(e.key.toLowerCase()));
+function restart(){ if(source){try{source.stop();}catch{}} state='menu'; clearNotes(); show(null); startFromGesture(); }
+function toMenu(){ if(source){try{source.stop();}catch{}} state='menu'; clearNotes(); actx.resume(); if(document.pointerLockElement) document.exitPointerLock(); show('menu'); }
+
+$('play').onclick=startFromGesture;
+$('auto').onclick=startAuto;
+$('resume').onclick=()=>lockPointer();
+$('restartP').onclick=restart; $('restartR').onclick=restart;
+$('menuP').onclick=toMenu; $('menuR').onclick=toMenu;
+$('sens').oninput=e=>{sens=+e.target.value;$('sensV').textContent=sens.toFixed(1);};
+$('offset').oninput=e=>{offsetMs=+e.target.value;$('offV').textContent=offsetMs;};
+$('hsvol').oninput=e=>{sfxGain.gain.value=+e.target.value;$('hsV').textContent=Math.round(e.target.value*100)+'%';};
+$('drop').onclick=e=>{ if(e.target.id!=='file') $('file').click(); };
+$('file').onchange=e=>{ handleFiles(e.target.files); e.target.value=''; };
+let dragDepth=0;
+addEventListener('dragenter',e=>{e.preventDefault(); dragDepth++; document.body.classList.add('dragging');});
+addEventListener('dragover',e=>e.preventDefault());
+addEventListener('dragleave',()=>{ if(--dragDepth<=0){dragDepth=0;document.body.classList.remove('dragging');} });
+addEventListener('drop',e=>{
+  e.preventDefault(); dragDepth=0; document.body.classList.remove('dragging');
+  if(state==='menu'||state==='results') handleFiles(e.dataTransfer.files);
+});
+
+// ------------------------------------------------------------------ results
+function finish(){
+  state='results';
+  if(source){try{source.stop();}catch{}}
+  if(document.pointerLockElement) document.exitPointerLock();
+  const tot=counts[300]+counts[100]+counts[50]+counts.miss||1;
+  const acc=(300*counts[300]+100*counts[100]+50*counts[50])/(300*tot);
+  const rank = acc===1&&!breaks?'SS': acc>.95&&!counts.miss?'S': acc>.9?'A': acc>.8?'B': acc>.7?'C':'D';
+  $('rank').textContent=rank;
+  $('rank').style.color={SS:'#fff6a8',S:'#ffd23f',A:'#8cff5c',B:'#3fc8ff',C:'#ff9ef0',D:'#ff4d4d'}[rank];
+  $('stats').innerHTML=`<span>Score</span><b>${score.toLocaleString('pt-BR')}</b><span>Precisão</span><b>${(acc*100).toFixed(2)}%</b><span>Max combo</span><b>${maxCombo}x</b>
+    <span style="color:#7fdcff">300</span><b>${counts[300]}</b><span style="color:#8cff5c">100</span><b>${counts[100]}</b><span style="color:#ffd23f">50</span><b>${counts[50]}</b><span style="color:#ff4d4d">Miss</span><b>${counts.miss}</b><span style="color:#ff9ef0">Slider break</span><b>${breaks}</b>`;
+  show('results');
+}
+
+// ------------------------------------------------------------------ loop
+const clock=new THREE.Clock(); const freq=new Uint8Array(analyser.frequencyBinCount);
+const proj=new THREE.Vector3(), aimV=new THREE.Vector3();
+function sliderState(n,t){ // → {f: position along the path 0..1, k: current pass}
+  const el=clamp(t-n.t,0,n.slideDur*n.slides-1e-4), k=Math.floor(el/n.slideDur);
+  let f=(el-k*n.slideDur)/n.slideDur; if(k%2) f=1-f;
+  return {f,k};
+}
+function updateSlider(n,t,dt,PRE){
+  const S=n.sl, N=S.N;
+  const appear=clamp((t-(n.t-PRE))/(PRE*.25),0,1);
+  const snake=clamp((t-(n.t-PRE))/(PRE/3),0,1);          // body "snakes in" while approaching
+  let a=0, b=snake, k=0;
+  if(t>=n.t){
+    const st=sliderState(n,t); k=st.k;
+    const p=pathAt(n.path,st.f); n.ballPos.copy(osuPos(p.x,p.y,DIST+.1));
+    if(k===n.slides-1){ if(k%2===0) a=st.f; else b=st.f; } // and "snakes out" on the last pass
+  }
+  const i0=Math.floor(a*N), i1=Math.ceil(b*N);
+  S.rail.geometry.setDrawRange(i0*6,Math.max(0,i1-i0)*6);
+  S.rail.material.opacity=appear*.9;
+  for(const tk of S.ticks){ tk.m.visible=!tk.hit && tk.f>=a-1e-3 && tk.f<=b+1e-3; }
+  S.mats.forEach(m=>{ if(m!==S.rail.material&&m!==S.ringMat) m.opacity=appear; });
+  S.capA.g.visible = a<.001 && (n.judged||t>=n.t);
+  S.capB.g.visible = b>.999;
+  S.capA.arrow.visible = k%2===1 && k<n.slides-1;
+  S.capB.arrow.visible = k%2===0 && k<n.slides-1;
+  const pulseA=1+.12*Math.sin(t*18);
+  S.capA.arrow.scale.setScalar(.9*pulseA); S.capB.arrow.scale.setScalar(.9*pulseA);
+  // ball + follow ring
+  const active=t>=n.t && t<n.end;
+  S.ball.visible=active;
+  if(active){
+    S.ball.position.copy(n.ballPos); S.ball.lookAt(EYE);
+    S.ballBlock.rotation.z+=dt*8;
+    n.tracking=n.judged&&tracking(n);
+    const target=n.tracking?2.4:1;
+    S.ringS+=(target-S.ringS)*Math.min(1,dt*14);
+    S.ringPulse=Math.max(0,(S.ringPulse||0)-dt*5);
+    const rs=S.ringS*(1+S.ringPulse*.12); S.ring.scale.set(rs,rs,1);
+    S.ringMat.opacity=n.tracking?.85:.25;
+    if(n.headMiss) S.ballMats.forEach(m=>m.color.set('#ff9090'));
+  }
+  while(n.ev<n.events.length && t>=n.events[n.ev].t){ sliderEvent(n,n.events[n.ev]); n.ev++; }
+  if(n.ev>=n.events.length && n.judged && t>=n.end) sliderFinish(n);
+}
+// what the player (or bot) should be looking at next
+function currentTarget(t){
+  for(const n of notes){
+    if(n.done) continue;
+    if(n.kind==='slider'&&n.judged&&n.sl) return {n,pos:t>=n.t?n.ballPos:n.pos,sliding:true};
+    if(!n.judged) return {n,pos:n.obj?n.obj.position:n.pos,sliding:false};
+  }
+  return null;
+}
+function frame(){
+  requestAnimationFrame(frame);
+  const dt=Math.min(clock.getDelta(),.05), now=clock.elapsedTime;
+
+  // music-reactive pulse (vignette only — the FOV stays fixed while playing so aim never shifts)
+  analyser.getByteFrequencyData(freq);
+  let lo=0; for(let i=1;i<6;i++) lo+=freq[i]; lo/=5*255;
+  pulse+=(Math.max(0,lo-.55)*2.2-pulse)*Math.min(1,dt*18);
+  const fov = state==='menu' ? 72+pulse*2.5 : 72;
+  if(camera.fov!==fov){ camera.fov=fov; camera.updateProjectionMatrix(); }
+  clouds.children.forEach(c=>{c.position.x+=dt*1.2; if(c.position.x>100) c.position.x=-100;});
+
+  if(state==='playing'||state==='paused'){
+    const t=songTime(), W=CHART.win, PRE=CHART.preempt;
+    if(state==='playing'){
+      if(autoplay){ // bot: glide to the next note, click on time, ride sliders exactly
+        const tg=currentTarget(t);
+        if(tg){
+          aimV.copy(tg.pos).sub(EYE).normalize();
+          const ty=Math.atan2(-aimV.x,-aimV.z), tp=Math.asin(clamp(aimV.y,-1,1));
+          let dy=ty-yaw; dy=Math.atan2(Math.sin(dy),Math.cos(dy));
+          const k=tg.sliding?1:1-Math.exp(-dt*clamp(5/Math.max(.08,tg.n.t-t),4,40));
+          yaw+=dy*k; pitch+=(tp-pitch)*k;
+        }
+      }
+      camera.rotation.set(pitch,yaw,0); camera.updateMatrixWorld();
+      if(autoplay){
+        const tg=currentTarget(t);
+        if(tg&&!tg.sliding&&tg.n.obj&&t>=tg.n.t-.01) tryHit();
+      }
+      while(nextSpawn<notes.length && notes[nextSpawn].t-PRE<=t){ spawn(notes[nextSpawn]); nextSpawn++; }
+      for(const n of notes){
+        if(n.done) continue;
+        const isS=n.kind==='slider';
+        if(n.obj){
+          if(n.judged){ // missed head: fade out in red
+            n.missT-=dt; const a=Math.max(0,n.missT/.25); n.mats.forEach(m=>m.opacity=a); n.obj.position.y=n.pos.y-(1-a)*.6;
+            if(n.missT<=0){ if(isS) despawnHead(n); else { n.done=true; despawn(n); } }
+          } else {
+            const tt=(n.t-t)/PRE;                    // 1 → 0
+            const appear=clamp((1-tt)/.25,0,1);
+            n.mats[0].opacity=n.mats[1].opacity=appear;
+            n.mats[2].opacity=clamp((1-tt)/.15,0,1)*.95;
+            const s=1+Math.max(0,tt)*2.4; n.frame.scale.set(s,s,1);
+            n.shake=Math.max(0,n.shake-dt);
+            n.obj.position.copy(n.pos); n.obj.position.x+=Math.sin(now*70)*n.shake*.5;
+            n.block.rotation.z=Math.sin(now*2+n.t)*.06;
+            if(t-n.t>W[50]){ if(isS) sliderHead(n,false); else judgeCircle(n,'miss'); }
+          }
+        }
+        if(isS&&n.sl&&!n.done) updateSlider(n,t,dt,PRE);
+      }
+      if(t>songEnd) finish();
+    }
+    // particles
+    for(let i=particles.length-1;i>=0;i--){
+      const p=particles[i]; p.life-=dt; p.v.y-=22*dt; p.m.position.addScaledVector(p.v,dt);
+      p.m.rotation.x+=p.spin.x*dt; p.m.rotation.y+=p.spin.y*dt; p.m.scale.setScalar(Math.max(.01,p.life/p.max));
+      if(p.life<=0){scene.remove(p.m);particles.splice(i,1);}
+    }
+    // HUD
+    const tot=counts[300]+counts[100]+counts[50]+counts.miss;
+    $('score').textContent=String(score).padStart(8,'0');
+    $('acc').textContent=(tot?(300*counts[300]+100*counts[100]+50*counts[50])/(3*tot):100).toFixed(2)+'%';
+    $('combo').textContent=combo+'x';
+    $('progress').style.width=clamp(t/songEnd,0,1)*100+'%';
+    $('crosshair').classList.toggle('hot',aimedNotes().length>0||notes.some(n=>n.tracking&&!n.done));
+    $('pulse').style.boxShadow=`inset 0 0 140px rgba(255,255,255,${(pulse*.25).toFixed(3)})`;
+    const lead=$('lead');
+    const first=notes[0]?notes[0].t:0;
+    if(t<0&&first>1){ lead.classList.remove('hidden'); lead.textContent=Math.ceil(-t)+'…'; } else lead.classList.add('hidden');
+    // off-screen pointer for the next target
+    const tg=currentTarget(t), ar=$('arrow');
+    if(tg&&(tg.n.obj||tg.n.sl)){
+      proj.copy(tg.pos).project(camera);
+      let {x,y}=proj; const behind=proj.z>1; if(behind){x=-x;y=-y;}
+      if(behind||Math.abs(x)>.95||Math.abs(y)>.95){
+        const a=Math.atan2(y,x), rx=innerWidth/2-40, ry=innerHeight/2-40;
+        ar.style.left=(innerWidth/2+Math.cos(a)*rx-14)+'px'; ar.style.top=(innerHeight/2-Math.sin(a)*ry-13)+'px';
+        ar.style.transform=`rotate(${Math.PI/2-a}rad)`; ar.style.borderBottomColor=COLORS[tg.n.col].base; ar.classList.remove('hidden');
+      } else ar.classList.add('hidden');
+    } else ar.classList.add('hidden');
+  } else {
+    // idle camera sway in menus
+    if(state==='menu'){ yaw=Math.sin(now*.15)*.35; pitch=.08+Math.sin(now*.11)*.04; }
+    camera.rotation.set(pitch,yaw,0);
+  }
+  renderer.render(scene,camera);
+}
+frame();
+addEventListener('resize',()=>{renderer.setSize(innerWidth,innerHeight);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();});
+
+loadDefault().catch(err=>{
+  console.error(err);
+  setError('Não consegui carregar song.mp3 — arraste um .osz ou um áudio.');
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,8 @@
+{
+  "name": "blockbeat-site",
+  "private": true,
+  "description": "Catálogo estático de mapas do BlockBeat (GitHub Pages)",
+  "type": "module",
+  "scripts": { "build": "node scripts/build.mjs" },
+  "dependencies": { "fflate": "0.8.2" }
+}
